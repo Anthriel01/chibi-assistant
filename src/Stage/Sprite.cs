@@ -1,0 +1,125 @@
+﻿using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+namespace Chibi
+{
+    // One small, per-pixel alpha window per actor. Win32 retains the last frame.
+    internal sealed class Sprite : Form
+    {
+        [StructLayout(LayoutKind.Sequential, Pack=1)]
+        struct Blend { public byte Op, Flags, Alpha, Format; }
+        [DllImport("user32.dll",SetLastError=true)]
+        static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr target, ref Point dst,
+            ref Size size, IntPtr dc, ref Point src, int key, ref Blend blend, int flags);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr hdc);
+        [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+        [StructLayout(LayoutKind.Sequential)]
+        struct Info
+        {
+            public uint Size;
+            public int Width,Height;
+            public ushort Planes,Depth;
+            public uint Compression,Bytes,X,Y,Colors,Important;
+        }
+        [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc,ref Info info,uint mode,out IntPtr bits,IntPtr file,uint offset);
+        IntPtr dc,h,old;
+        Bitmap surface;
+        Graphics g;
+        readonly bool passive;
+        Bitmap last;
+        int lastSize;
+        bool lastFlip;
+
+        public Sprite(bool passive)
+        {
+            this.passive=passive;
+            FormBorderStyle=FormBorderStyle.None;
+            StartPosition=FormStartPosition.Manual;
+            ShowInTaskbar=false;
+            TopMost=true;
+            Cursor=Cursors.Hand;
+            AutoScaleMode=AutoScaleMode.None;
+        }
+
+        protected override bool ShowWithoutActivation { get { return true; } }
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp=base.CreateParams;
+                cp.ExStyle |= 0x80000 | 0x08000000 | 0x80 | (passive ? 0x20 : 0);
+                return cp;
+            }
+        }
+
+        void ReleaseSurface()
+        {
+            if(g!=null) {g.Dispose();g=null;}
+            if(surface!=null) {surface.Dispose();surface=null;}
+            if(dc!=IntPtr.Zero)
+            {
+                if(old!=IntPtr.Zero) SelectObject(dc,old);
+                if(h!=IntPtr.Zero) DeleteObject(h);
+                DeleteDC(dc); dc=h=old=IntPtr.Zero;
+            }
+            last=null;
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if(disposing) ReleaseSurface();
+            base.Dispose(disposing);
+        }
+        void Allocate(Size size)
+        {
+            if(surface!=null && surface.Size==size) return;
+            ReleaseSurface();
+            var info=new Info{Size=40,Width=size.Width,Height=-size.Height,Planes=1,Depth=32};
+            dc=CreateCompatibleDC(IntPtr.Zero);
+            IntPtr bits;
+            h=CreateDIBSection(dc,ref info,0,out bits,IntPtr.Zero,0);
+            if(h==IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+            old=SelectObject(dc,h);
+            surface=new Bitmap(size.Width,size.Height,size.Width*4,PixelFormat.Format32bppPArgb,bits);
+            g=Graphics.FromImage(surface);
+        }
+
+        public void Place(Bitmap frame,int x,int baseline,int scale,bool flip,bool moving=false,double angle=0)
+        {
+            if(!moving && last==frame && lastSize==scale && lastFlip==flip)
+            {
+                var p=new Point(x-Width/2,baseline-Height);
+                if(Location!=p) Location=p;
+            }
+            else
+            {
+                float ratio=scale/192f;
+                var size=new Size(Math.Max(1,(int)(frame.Width*ratio)),Math.Max(1,(int)(frame.Height*ratio)));
+                var dst=new Point(x-size.Width/2,baseline-size.Height);
+                var src=Point.Empty;
+                var blend=new Blend { Alpha=255, Format=1 };
+                Allocate(size);
+                g.ResetTransform();
+                g.Clear(Color.Transparent);
+                if(flip){g.TranslateTransform(size.Width,0);g.ScaleTransform(-1,1);}
+                if(angle!=0)
+                {
+                    g.TranslateTransform(size.Width*.5f,size.Height*.5f);
+                    g.RotateTransform((float)angle);
+                    g.TranslateTransform(size.Width*-.5f,size.Height*-.5f);
+                }
+                if(frame.Size==size) g.DrawImageUnscaled(frame,0,0);
+                else g.DrawImage(frame,new Rectangle(Point.Empty,size));
+                g.Flush();
+                if(!UpdateLayeredWindow(Handle,IntPtr.Zero,ref dst,ref size,dc,ref src,0,ref blend,2))
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                last=moving ? null : frame;lastSize=scale;lastFlip=flip;
+            }
+            if(!Visible) Show();
+        }
+    }
+}

@@ -1,0 +1,223 @@
+﻿using System;
+
+namespace Chibi
+{
+    internal enum Scene
+    {
+        Wave, Giggle, Bounce, Tickle, Kiss, Sulk, Ball, Kitten, Error,
+        Dragon, Doors, Wardrobe, Courier, Duel, Arcade, Clockwork, Aard, Igni, Quen, Yrden, Axii
+    }
+
+    internal delegate void Draw(int actor, Cel cel, double x, double up, double size, bool flip);
+
+    // Positions and sizes are measured in standing character heights, relative to the feet.
+    internal sealed partial class Scenes
+    {
+        public static readonly string[] Names = { "Selam", "Kahkaha", "Zıpla", "Gıdıkla", "Öpücük",
+            "Küs barış", "Top sektir", "Kedi misafiri", "Sistem hatası", "Ejderha nöbeti", "Kapı labirenti",
+            "Sihirli gardırop", "Neon çiçek", "Dante ile düello", "Piksel kaçağı", "Saatçi ile düello",
+            "Aard · Rüzgâr", "Igni · Şeker molası", "Quen · Savunma", "Yrden · Tuzak", "Axii · Uyku" };
+        readonly Draw show;
+        public double Left, Right;
+        public int Style;
+        public Cel Rest;
+        public Scene Current;
+        public Scenes(Draw draw) { show=draw; }
+
+        static double Unit(double value) { return Math.Min(1,Math.Max(0,value)); }
+        static double Ease(double x) { x=Unit(x); return x*x*(3-2*x); }
+        static double Arc(double x) { x=Unit(x); return 4*x*(1-x); }
+        static double Mix(double a,double b,double t) { return a+(b-a)*Unit(t); }
+        static bool Beat(double t,double speed) { return ((int)(t*speed)&1)==0; }
+        static Cel Run(double t) { return Beat(t,9) ? Cel.Run : Cel.Stride; }
+        double Side { get { return Right>=2 ? 1 : -1; } }
+        void Hero(Cel cel,double x=0,double y=0,bool flip=false,double size=1)
+        {
+            double factor=cel==Cel.Sleep ? .91 : cel==Cel.Sit || cel==Cel.Think || cel==Cel.Yawn ? .86 :
+                cel==Cel.Crouch ? .9 : 1;
+            show(0,cel,x,y,size*factor,flip);
+        }
+        void Guest(Cel cel,double x,double y=0,double size=.85,bool flip=false)
+        { show(1,cel,x,y,size,flip); }
+
+        public bool Play(double t)
+        {
+            // Guests arrive before the sleeper wakes. The following scene starts from that pose.
+            if (Rest!=Cel.Stand)
+            {
+                double delay=Rest==Cel.Sleep ? 2.4 : 1.1;
+                if (t<delay)
+                {
+                    double s=Side;
+                    if (Current==Scene.Dragon) { s=1; Guest(t<.9 ? Cel.Dragon : Cel.Sniff, Mix(2.2,.78,Ease(t/.85)),0,.81); }
+                    else if(Current==Scene.Kitten) Guest(Cel.Cat,.7*s,0,.55,s<0);
+                    else if(Current==Scene.Courier) Guest(Cel.Courier,1.05*s,0,1,s<0);
+                    else if(Current==Scene.Arcade) Guest(Cel.Ghost,.65*s,.65+.12*Math.Sin(t*6),.36,s<0);
+                    Hero(t<delay*.62 ? Rest : t<delay*.86 ? (Rest==Cel.Sleep ? Cel.Yawn : Cel.Blink) : Cel.Startle);
+                    return true;
+                }
+                t-=delay;
+            }
+            switch(Current)
+            {
+                case Scene.Dragon: return Chase(t);
+                case Scene.Doors: return Doors(t);
+                case Scene.Wardrobe: return Mirror(t);
+                case Scene.Kitten: return Kitten(t);
+                case Scene.Ball: return Ball(t);
+                case Scene.Duel: case Scene.Clockwork: return Spar(t);
+                case Scene.Courier: return Visit(t);
+                case Scene.Arcade: case Scene.Error: return Crash(t);
+                default: return Current>=Scene.Aard ? Signs(t) : React(t);
+            }
+        }
+
+        bool React(double t)
+        {
+            switch(Current)
+            {
+                case Scene.Bounce:
+                    double p=(t-.15)/.62;
+                    Hero(t<.15 || (t>.77 && t<.9) ? Cel.Crouch : t<=.77 ? Cel.Jump : Cel.Cheer,0,.84*Arc(p));
+                    return t<1.45;
+                case Scene.Giggle: case Scene.Tickle:
+                    bool tickle=Current==Scene.Tickle;
+                    double end=tickle ? 2.2 : 1.36;
+                    Hero(t<.15 ? Cel.Startle : t>end-.34 ? Cel.Blush : Cel.Laugh,
+                        (tickle ? .06 : .015)*Math.Sin(28*t),.085*Math.Abs(Math.Sin(13*t)));
+                    return t<end;
+                case Scene.Kiss: Hero(t<.35 ? Cel.Blush : Cel.Kiss,0,.05*Arc(t)); return t<1.4;
+                case Scene.Sulk: Hero(t<.6 ? Cel.Sulk : t<1.4 ? Cel.Cry : Cel.Cheer); return t<2.15;
+                default: Hero(t<.18 ? Cel.Blink : t<1.35 ? Cel.Wave : Cel.Cheer,0,.035*Math.Abs(Math.Sin(t*8))); return t<1.75;
+            }
+        }
+
+        bool Chase(double t)
+        {
+            double edge=-Left-1.4;
+            double end=2.1+Math.Max(1.35,-edge/5.4);
+            if(t<2.1)
+            {
+                Guest(t<.9 ? Cel.Sniff : Cel.Dragon,Rest==Cel.Stand ? Mix(2,.82,Ease(t)) : .82,0,.83);
+                Hero(t<.85 ? Cel.Think : t<1.75 ? Cel.Startle : Cel.Crouch,0,.2*Arc((t-.85)/.45));
+            }
+            else if(t<end+.55)
+            {
+                double x=Mix(0,edge,(t-2.1)/(end-2.1));
+                if(t<end) Hero(Run(t),x,.095*Math.Abs(Math.Sin(14*t)));
+                Guest(Beat(t,7) ? Cel.Fly : Cel.Gallop,
+                    Mix(.9,edge,(t-2.36)/(end-1.88)),.075*Math.Abs(Math.Sin(12*t)),.93);
+            }
+            else
+            {
+                double back=t-end-1.0;
+                double duration=Math.Max(2.2,(Right+.7)/2.5);
+                if(back<0) return true;
+                if(back<duration) Hero(Beat(back,3.4) ? Cel.Walk : Cel.Pant,
+                    Mix(Right+.7,0,back/duration),.045*Math.Abs(Math.Sin(5.35*back)));
+                else { Hero(Cel.Pant,0,.027*Math.Abs(Math.Sin(4*back))); return back<duration+2.3; }
+            }
+            return true;
+        }
+
+        bool Doors(double t)
+        {
+            double s=Side, center=1.55*s;
+            int lap=(int)(t/1.45);
+            double phase=t/1.45-lap;
+            for(int i=0;i<3;i++)
+            {
+                double size=1.14-i*.24;
+                double a=1.55-i*.6;
+                bool open=lap==i && phase>.1;
+                show(1+i*2,open ? Cel.Open : Cel.Shut,center-s*a,.39*i,size,s<0);
+                show(2+i*2,open ? Cel.Open : Cel.Shut,center+s*a,.39*i,size,s>0);
+            }
+            if(lap<3)
+            {
+                double z=1-lap*.235, span=1.55-lap*.6;
+                double from=lap==1 ? span : -span;
+                if(phase<.79) Hero(Run(t),center+s*Mix(from,-from,(phase-.11)/.68),
+                    .39*lap+.07*Math.Abs(Math.Sin(t*16)),from*s<0,z*.87);
+                if(phase>.28) show(7,Cel.Ghost,center+s*Mix(from,-from,(phase-.28)/.72),
+                    .39*lap+.26+.07*Math.Cos(t*12),.47*z,from*s<0);
+            }
+            else Hero(t<4.7 ? Cel.Startle : Cel.Pant,0,.34*Arc((t-4.35)/.5));
+            return t<5.55;
+        }
+
+        bool Mirror(double t)
+        {
+            double s=Side;
+            Guest(Cel.Mirror,1.06*s,0,1.18);
+            double u=t%2.25;
+            Cel costume=t<2.25 ? Cel.Wizard : Cel.Prince;
+            Cel cel=u<.42 ? (t<2.25 ? Cel.Think : Cel.Wizard) : u<.61 ? Cel.Turn :
+                u<.9 ? Cel.Magic : u<1.06 ? Cel.Turn : u<1.32 ? Cel.Magic : costume;
+            if(t>=4.5) cel=t<4.98 ? Cel.Magic : Cel.Cheer;
+            Hero(cel,0,.23*Arc((u-.42)/.9),s<0);
+            show(2,cel,s*1.06,.24,.64,s>0);
+            return t<5.7;
+        }
+
+        bool Kitten(double t)
+        {
+            double s=Side;
+            double x=Rest==Cel.Stand ? Mix(1.85,.76,Ease(t/1.2)) : .76;
+            if(t>1.65) x=Mix(.76,.13,Ease((t-1.65)/.76));
+            Guest(t<1 ? Cel.Cat : t<1.65 ? Cel.Stalk : t<2.42 ? Cel.Leap : Cel.Cat,
+                s*x,.69*Arc((t-1.65)/.76),.52,s<0);
+            Hero(t<1.65 ? Cel.Crouch : t<2.42 ? Cel.Startle : t<3.85 ? Cel.Laugh : Cel.Sit,
+                -.19*s*Ease(t-1.8),t>=2.42 && t<3.85 ? .06*Math.Abs(Math.Sin(16*t)) : 0);
+            return t<4.95;
+        }
+
+        bool Ball(double t)
+        {
+            double s=Side;
+            double u=(t%1.32)/1.32;
+            double x=.38+1.3*Math.Sin(Math.PI*u);
+            Guest(Cel.Ball,x*s,.09+(.95-.1*(int)(t/1.32))*Arc(u),.33, u>.5);
+            Hero(t>3.96 ? Cel.Cheer : u<.18 || u>.94 ? Cel.Kick : u<.75 ? Cel.Think : Cel.Crouch,0,0,s<0);
+            return t<4.35;
+        }
+
+        bool Spar(double t)
+        {
+            double s=Side;
+            bool dante=Current==Scene.Duel;
+            int phase=(int)(t/.69);
+            double f=Arc(t/.69-phase);
+            bool attack=phase==2 || phase==4, counter=phase==3 || phase==5;
+            int pose=phase==0 ? 0 : phase>=6 ? 3 : attack ? 2 : 1;
+            Cel guest=dante ? (Cel)((int)Cel.Rival+4*Style+pose) : attack ? Cel.Lunge : Cel.Fencer;
+            Guest(guest,s*(1.34-(attack ? .49*f : 0)),0,dante ? (attack ? 1.45 : 1.14) : 1,s<0);
+            Hero(phase==0 ? Cel.Startle : phase>=6 ? Cel.Win : attack ? Cel.Block : counter ? Cel.Strike : Cel.Guard,
+                s*(counter ? .43*f : 0),phase==5 ? .32*f : 0,s<0);
+            return t<5.36;
+        }
+
+        bool Visit(double t)
+        {
+            double s=Side;
+            Guest(t<1.6 ? Cel.Courier : Cel.Flower,s*(Rest==Cel.Stand ? Mix(2.3,.92,Ease(t/1.4)) : .92),
+                .04*Math.Abs(Math.Sin(6*t)),1,s<0);
+            Hero(t<1 ? Cel.Wave : t<1.7 ? Cel.Startle : t<3.55 ? Cel.Blush : Cel.Kiss,0,.12*Arc((t-1.7)/.46),s<0);
+            return t<4.5;
+        }
+
+        bool Crash(double t)
+        {
+            if(Current==Scene.Arcade)
+            {
+                Guest(Cel.Ghost,Side*(.72+.28*Math.Sin(t*4)),.58+.26*Math.Sin(t*6),.46);
+                Hero(t<.65 ? Cel.Startle : t<1.45 ? Cel.Glitch : t<3.6 ? Cel.Pixel : Cel.Red,
+                    .12*Math.Sin(11*t),.34*Arc((t-2)/.77));
+                return t<4.2;
+            }
+            Hero(t<.45 ? Cel.Think : t<1.45 ? (Beat(t,6) ? Cel.Glitch : Cel.Pixel) : t<2.4 ? Cel.Red : Cel.Blink,
+                t>.45 && t<2.4 ? .04*Math.Sin(36*t) : 0);
+            return t<2.76;
+        }
+    }
+}
