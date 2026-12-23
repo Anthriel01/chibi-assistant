@@ -25,6 +25,9 @@ namespace Chibi
         public Cel Rest;
         public Cel ArrivalPose=Cel.Sit;
         public double FrameTime { get; private set; }
+        // Set for the pack whose relaxed poses are drawn looking left. Sword and spell poses look right in every pack.
+        public bool FacesLeft;
+        bool still;
         public Scene Current;
         public Scenes(Draw draw) { show=draw; }
 
@@ -39,22 +42,54 @@ namespace Chibi
         double Backstep(double amount) { return Math.Min(amount,Math.Max(0,NearEdge-.5)); }
         Cel Waking(double t,double duration)
         {
-            if(t<duration*.62) return ArrivalPose;
+            if(t<duration*.62) { still=true;return ArrivalPose; }
             return ArrivalPose==Cel.Sleep && t<duration*.88 ? Cel.Yawn : Cel.Think;
         }
         void Hero(Cel cel,double x=0,double y=0,bool flip=false,double size=1)
         {
             double factor=cel==Cel.Sleep || cel==Cel.Sit || cel==Cel.Think || cel==Cel.Yawn ? .88 :
                 cel==Cel.Crouch ? .9 : 1;
-            show(0,cel,x,y,size*factor,flip);
+            // A resting pose stays exactly as it was until the character reacts.
+            show(0,cel,x,y,size*factor,still ? false : Look(cel,flip));
+            still=false;
+        }
+
+        // Scenes ask for a direction, true meaning left. This turns it into a mirror flag for the drawn pose.
+        bool Look(Cel cel,bool left)
+        {
+            bool company=Current>=Scene.Ball && Current!=Scene.Error && Current!=Scene.Doors;
+            if(!FacesLeft || !company) return left;
+            switch(cel)
+            {
+                case Cel.Guard: case Cel.Strike: case Cel.Block: case Cel.Win:
+                case Cel.Magic: case Cel.Wizard: case Cel.Kick:
+                // Running poses already receive a mirror flag, and sleep keeps its resting side.
+                case Cel.Run: case Cel.Stride: case Cel.Walk: case Cel.Pant: case Cel.Sleep:
+                    return left;
+                default: return !left;
+            }
+        }
+
+        // Packed cels share one longest edge, which shrinks wide poses. These are the drawn sizes in each sheet.
+        static readonly double[][] Natural={
+            new[]{1,1.25,1.08,1.23,1.24,1.23,1.16,1.23},
+            new[]{1,1.08,1.08,.96,.96,1.09,1.05,.87},
+            new[]{1,1.08,1.28,1.19,1.17,1.24,1.09,1.05},
+            new[]{1,1.04,1.13,1.09,1.09,1.15,1.10,1.06}
+        };
+        static double Scale(Cel cel)
+        {
+            int pose=(int)cel-(int)Cel.Drake;
+            return pose>=0 && pose<32 ? Natural[pose/8][pose%8] : 1;
         }
         void Guest(Cel cel,double x,double y=0,double size=.85,bool flip=false)
-        { show(1,cel,x,y,size,flip); }
+        { show(1,cel,x,y,size*Scale(cel),flip); }
 
         public bool Play(double t)
         {
             // Guests arrive before the sleeper wakes. The following scene starts from that pose.
             FrameTime=t;
+            still=false;
             if (Rest!=Cel.Stand && (Current==Scene.Dragon || Current==Scene.Courier ||
                 Current==Scene.Arcade || Current==Scene.Kitten || Current==Scene.Rabbit || Current==Scene.Raven))
             {
@@ -62,12 +97,13 @@ namespace Chibi
                 if (t<delay)
                 {
                     double s=Side, arrive=Ease(t/.94), lift=(1-arrive)*Math.Abs(Math.Sin(11*t));
-                    if (Current==Scene.Dragon) Guest(At(Cel.Drake,t<.9 ? 0 : 1),s*Mix(2.2,1.03,arrive),0,.83,s<0);
-                    else if(Current==Scene.Kitten) Guest(Cel.Kit,s*Mix(1.85,.95,arrive),.04*lift,.52,s<0);
+                    if (Current==Scene.Dragon) Guest(At(Cel.Drake,t<.9 ? 0 : 1),s*Mix(2.2,1.03,arrive),0,.8,s<0);
+                    else if(Current==Scene.Kitten) Guest(Cel.Kit,s*Mix(1.85,.95,arrive),.04*lift,.49,s<0);
                     else if(Current==Scene.Rabbit) Guest(Cel.Hare,s*Mix(1.82,.93,arrive),.24*Arc(t/.94),.56,s<0);
                     else if(Current==Scene.Raven) Guest(Cel.Raven,s*Mix(1.82,.93,arrive),.54*(1-arrive),.59,s<0);
                     else if(Current==Scene.Courier) Guest(Cel.Courier,s*Mix(2.3,.92,arrive),.06*lift,1,s<0);
                     else if(Current==Scene.Arcade) Guest(Cel.Ghost,s*Mix(1.7,.72,arrive),.58+.22*lift,.46,s<0);
+                    still=t<delay*.62;
                     Hero(t<delay*.62 ? Rest : Rest==Cel.Sleep && t<delay*.87 ? Cel.Yawn : Cel.Think,
                         0,0,t>=delay*.62 && s<0);
                     return true;
@@ -140,16 +176,16 @@ namespace Chibi
             {
                 double pass=turn ? Ease((t-1.1)/1.0) : 0;
                 double start=Rest==Cel.Stand ? Mix(2,1.03,Ease(t)) : 1.03;
-                Guest(At(Cel.Drake,t<.9 ? 1 : t<1.64 ? 2 : 3),s*Mix(start,-.72+bias,pass),0,.83,(s<0)!=(pass>.5));
+                Guest(At(Cel.Drake,t<.9 ? 1 : t<1.64 ? 2 : 3),s*Mix(start,-.72+bias,pass),0,.8,(s<0)!=(pass>.5));
                 Hero(t<.85 ? Cel.Think : t<1.28 ? Cel.Startle : turn && t<2.04 ? Cel.Jump : Cel.Crouch,
-                    (.31+bias)*s*pass,turn ? 1.02*Arc((t-1.16)/.91) : .2*Arc((t-.85)/.45),t<1.28 ? s<0 : direction>0);
+                    (.31+bias)*s*pass,turn ? 1.02*Arc((t-1.16)/.91) : .2*Arc((t-.85)/.45),t<1.28 ? s<0 : direction<0);
             }
             else if(t<end+.55)
             {
                 double x=Mix(turn ? .31+bias : 0,edge,(t-2.1)/(end-2.1));
                 if(t<end) Hero(Run(t),direction*x,.095*Math.Abs(Math.Sin(14*t)),direction>0);
                 Guest(At(Cel.Drake,4+(int)((t-2.1)*11)%4),direction*Mix(turn ? -.72+bias : -1.03,edge,
-                    (t-2.34)/(end-1.79)),.075*Math.Abs(Math.Sin(12*t)),.93,direction>0);
+                    (t-2.34)/(end-1.79)),.075*Math.Abs(Math.Sin(12*t)),.8,direction>0);
             }
             else
             {
@@ -207,7 +243,7 @@ namespace Chibi
                 u<.9 ? Cel.Magic : u<1.06 ? Cel.Turn : u<1.32 ? Cel.Magic : costume;
             if(t>=4.5) cel=t<4.98 ? Cel.Magic : Cel.Cheer;
             Hero(cel,0,.23*Arc((u-.42)/.9),s<0);
-            show(2,cel,s*1.06,.24,.64,s>0);
+            show(2,cel,s*1.06,.24,.64,Look(cel,s>0));
             return t<5.7;
         }
 
@@ -219,7 +255,7 @@ namespace Chibi
             x-=retreat*.9;
             int pose=t<.52 ? 0 : t<1 ? 1 : t<1.39 ? 2 : t<1.65 ? 3 : t<1.86 ? 4 : t<2.26 ? 5 : t<2.61 ? 6 : 7;
             Guest(At(Cel.Kit,pose),
-                s*x,.69*Arc((t-1.65)/.76),.52,s<0);
+                s*x,.69*Arc((t-1.65)/.76),.49,s<0);
             Hero(t<1.65 ? Cel.Crouch : t<2.42 ? Cel.Startle : t<3.85 ? Cel.Laugh : Cel.Sit,
                 -s*retreat,t>=2.42 && t<3.85 ? .06*Math.Abs(Math.Sin(16*t)) : 0,s<0);
             return t<4.95;
@@ -262,7 +298,7 @@ namespace Chibi
             {
                 Guest(Cel.Ghost,Side*(.72+.28*Math.Sin(t*4)),.58+.26*Math.Sin(t*6),.46,Side<0);
                 Hero(t<.65 ? Cel.Startle : t<1.45 ? Cel.Glitch : t<3.6 ? Cel.Pixel : Cel.Red,
-                    .12*Math.Sin(11*t),.34*Arc((t-2)/.77));
+                    .12*Math.Sin(11*t),.34*Arc((t-2)/.77),Side<0);
                 return t<4.2;
             }
             Hero(t<.45 ? Cel.Think : t<1.45 ? (Beat(t,6) ? Cel.Glitch : Cel.Pixel) : t<2.4 ? Cel.Red : Cel.Blink,

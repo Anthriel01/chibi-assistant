@@ -15,15 +15,15 @@ namespace Chibi
             switch(Current)
             {
                 case Scene.Aard:
-                    if(p<.96) show(2,Cel.Wind,s*Mix(1.1,-.7,p/.96),.24,.72,s<0);
+                    if(p<.96) show(2,Cel.Wind,s*Mix(1.1,-.7,p/.96),.24,.72,s>0);
                     double blow=Ease((p-.35)/.65)*(1-Ease((p-1.48)/1.35));
                     Hero(p<.5 ? Cel.Startle : p<1.1 ? Cel.Jump : p<1.48 ? Cel.Sit :
-                        p<2.84 ? Run(t) : Cel.Pant,-s*Backstep(.76)*blow,.52*Arc((p-.4)/.72),p>=1.48 && p<2.84 ? s>0 : s<0);
+                        p<2.84 ? Run(t) : Cel.Pant,-s*Backstep(.76)*blow,.52*Arc((p-.4)/.72),p>=1.48 ? s>0 : s<0);
                     break;
                 case Scene.Igni:
                     Hero(p<1.8 ? Cel.Think : p<2.4 ? Cel.Startle : Cel.Cheer,0,0,s<0);
                     show(2,p<1.8 ? Cel.Candy : Cel.Toast,.64*s,.27+.06*Math.Sin(p*4),.68,s<0);
-                    if(p>.1 && p<1.95) show(3,Cel.Fire,.99*s,.49,.54+.04*Math.Sin(p*20),s>0);
+                    if(p>.1 && p<1.95) show(3,Cel.Fire,.99*s,.49,.54+.04*Math.Sin(p*20),s<0);
                     break;
                 case Scene.Quen:
                     if(p<2.3) show(2,Cel.Shield,s*1.54,0,1.48,false);

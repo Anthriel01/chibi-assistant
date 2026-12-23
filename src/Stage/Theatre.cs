@@ -154,6 +154,7 @@ namespace Chibi
             articulated=string.Equals(Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar),Path.Combine(Art.Root,"Mavi"),StringComparison.OrdinalIgnoreCase)
                 && next.HasActions && next.Measure(Cel.Stand)==new Size(117,192)
                 && next.Measure(Cel.Run).Width>=135 && next.Measure(Cel.Run).Width<=149;
+            scenes.FacesLeft=articulated;
             if(art!=null) art.Dispose();
             art=next;
             Pack=folder;
