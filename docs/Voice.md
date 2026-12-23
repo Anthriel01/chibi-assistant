@@ -1,6 +1,6 @@
 # Çevrimdışı Ses Modülü
 
-`src/Voice/`, Windows `winmm.dll` (`waveIn`, 16 kHz / 16-bit PCM / mono) ve Alpha Cephei **Vosk** C API'si (`libvosk.dll`, P/Invoke) ile tamamen çevrimdışı çalışır. Ağ isteği yapmaz ve ham sesi hiçbir zaman diske kaydetmez.
+`src/Voice/`, Windows `winmm.dll` (`waveIn`, 16 kHz / 16-bit PCM / mono) ve Alpha Cephei **Vosk** C API'si (`libvosk.dll`, P/Invoke) ile çalışır. Varsayılan ayarda çevrimdışıdır, ağ isteği yapmaz ve ham sesi diske kaydetmez. İsteğe bağlı AGY çözücüsü bunun istisnasıdır (aşağıda).
 
 ## Sözleşme
 
@@ -30,7 +30,8 @@ using (var voice = new VoiceSession())
   - Konuşma bitince Vosk Türkçe yedek metni (`fallback`) üretilir ve arka planda `Chibi.Dictation.Decode(pcm16Mono16k, fallback, cancel)` çağrılır. Çözücü iptal dışında bir hata fırlatırsa Vosk Türkçe yedeği kullanılır.
   - `Draft` yayınlandıktan sonra oturum açık kalır ve otomatik olarak sıcak bekleme (`Hazır ("Mavi" deyin)`) durumuna döner.
 - **Manuel tek seferlik mod (`warm = false`)**:
-  - Doğrudan dinlemeye başlar, tek cümleyi yakalar, `Dictation.Decode` başlamadan önce mikrofonu bırakır, taslağı yayınlar ve `Finished` ile kapanır.
+  - Doğrudan dinlemeye başlar. `Finish()` çağrısı, 2,5 saniye sessizlik veya 90 saniyelik sınır kaydı bitirir. `Finish()` konuşma yoksa `false` döner, o zaman çağıran `Stop()` kullanır.
+  - Kaydı yakalar, `Dictation.Decode` başlamadan önce mikrofonu bırakır, taslağı yayınlar ve `Finished` ile kapanır.
 - **Kapatma (`Stop` / `Dispose`)**:
   - Devam eden `Dictation.Decode` çağrısını `CancellationToken` üzerinden iptal eder, `waveIn` mikrofon tutamacını, Vosk tanıyıcısını ve Vosk model belleğini serbest bırakır.
   - `Dispose()` önce olay bildirimlerini susturur; kapanan WinForms penceresinde `Control.Invoke` kilitlenmesi oluşmaz.
@@ -39,10 +40,20 @@ using (var voice = new VoiceSession())
 
 Masaüstü uygulamasında sessizlik filtresi ana işlemde çalışır. İlk sesle birlikte yerel `Chibi.Vosk.exe` başlar. Ses, işleme yönlendirilmiş standart girdi üzerinden gönderilir. Yardımcı işlem 30 saniyelik sessizliğin ardından, dikte çözülürken veya kullanıcı mikrofonu kapattığında sonlanır. Kısa bir ön bellek ve işlem kuyruğu, ilk yükleme sırasında gelen ses karelerini tutar. Model başlatma gecikmesi bilgisayara göre değişir.
 
-`scripts/setup-dictation.ps1` çok dilli Whisper small Q5 modelini ve whisper.cpp çalıştırıcısını doğrulayarak indirir. Dil menüsünde Türkçe, İngilizce veya otomatik algılama seçilebilir. Çözümleyici çalışamazsa Vosk Türkçe metni kullanılır. Göndermeden önce özellikle teknik terimleri kontrol et.
+`scripts/setup-dictation.ps1` çok dilli Whisper small Q5 modelini ve whisper.cpp çalıştırıcısını doğrulayarak indirir. Dil Türkçeye sabittir. Çözümleyici çalışamazsa Vosk Türkçe metni kullanılır. Göndermeden önce özellikle teknik terimleri kontrol et.
 
-- Ham ses hiçbir zaman diske (`.wav`, geçici dosya vb.) yazılmaz; yalnızca sınırlı bellek içi arabelleklerde tutulur (cümle en çok 30 sn, uyandırma patlaması en çok 8 sn).
+- Yerel çözücüde ham ses diske yazılmaz; yalnızca sınırlı bellek içi arabelleklerde tutulur (kayıt en çok 90 sn, uyandırma patlaması en çok 8 sn).
 - Ses arabellekleri kullanıldıktan sonra `Array.Clear` ile sıfırlanır.
+
+## AGY çözücüsü
+
+`Dictation.UseAgy` yalnızca menüden seçilince açılır. Seçim `%LOCALAPPDATA%\ChibiAssistant\engine.txt` içinde tutulur.
+
+- `agy` belgelenmiş komut satırı kipinde çalışır (`-p`, `--sandbox`, `--mode plan`, `--output-format json`). Giriş bilgisi okunmaz ve özel servis adresi kullanılmaz.
+- `agy` sesi dosyadan okuduğu için kayıt, işlem boyunca `%TEMP%\chibi-ses-*` klasöründe durur ve sonunda silinir. Yarıda kalan klasörler sonraki kayıtta temizlenir. AGY kendi sohbet geçmişinde kopya tutabilir.
+- Söylenenler komut sayılmaz. Yalnızca `SUCCESS` durumlu ve kaydın süresine göre makul uzunluktaki yanıt taslağa yazılır. Aksi durumda Whisper, o da yoksa Vosk kullanılır.
+
+23 Aralık 2026 ölçümü: aynı 8 FLEURS Türkçe kaydında (100 sözcük) kelime hatası AGY ile %2, Whisper small ile %15. AGY yanıtı ortanca 10 saniye sürdü. Whisper small ayarlarını değiştirmek hatayı azaltmadı.
 
 ## Kurulum (Vosk Çalışma Zamanı ve Türkçe Model)
 

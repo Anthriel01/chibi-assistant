@@ -79,6 +79,7 @@ namespace Chibi
             TestWarmFalseStartReturnsToIdle();
             TestWarmMicroTailDiscardedBeforeUtterance();
             TestManualCancelDuringDecodeAndFallbackOnError();
+            TestManualFinishKeepsSpeechWithDefaultLimits();
             TestMissingRuntimeReportsErrorAndFinishes();
             TestLifecycleRapidRestartAndDispose();
             TestDefaultConstructorBinding();
@@ -1051,6 +1052,40 @@ namespace Chibi
             }
 
             Check("Dictation.Decode exception falls back to Vosk Turkish text", gotDraft == "vosk türkçe yedek");
+        }
+
+        private static void TestManualFinishKeepsSpeechWithDefaultLimits()
+        {
+            FakeAudioCapture capture = null;
+            int capturedBytes = 0;
+            string draft = null;
+            ManualResetEventSlim ready = new ManualResetEventSlim(false);
+            ManualResetEventSlim finished = new ManualResetEventSlim(false);
+            using (VoiceSession session = new VoiceSession(
+                null,
+                delegate { capture = new FakeAudioCapture(); return capture; },
+                delegate(byte[] pcm, string fallback, CancellationToken cancel) { capturedBytes = pcm.Length; return "bitti"; },
+                delegate { return new ScriptedVoskRecognizer(); },
+                VoiceTimingOptions.Default))
+            {
+                session.Status += delegate(string s) { if (s == "Dinliyorum…") ready.Set(); };
+                session.Draft += delegate(string d) { draft = d; };
+                session.Finished += delegate { finished.Set(); };
+                Check("Finish before Start has nothing to keep", !session.Finish());
+                session.Start(false, null);
+                Check("manual session with default limits listens", ready.Wait(5000));
+                capture.PushFrames(MakePcmFrame(0, 40), 4);
+                Thread.Sleep(80);
+                Check("Finish without speech has nothing to keep", !session.Finish());
+                capture.PushFrames(MakePcmFrame(2600, 40), 20);
+                capture.PushFrames(MakePcmFrame(0, 40), 30);
+                Thread.Sleep(250);
+                Check("a 1.2 s pause does not end a manual recording", !finished.IsSet && draft == null);
+                Check("Finish accepts recorded speech once", session.Finish() && !session.Finish());
+                capture.PushFrames(MakePcmFrame(0, 40), 1);
+                Check("Finish ends and transcribes the recording", finished.Wait(5000) && draft == "bitti");
+                Check("default length limit keeps all recorded audio", capturedBytes >= 50 * 1280);
+            }
         }
 
         private static void TestMissingRuntimeReportsErrorAndFinishes()

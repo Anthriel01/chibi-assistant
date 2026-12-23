@@ -187,6 +187,18 @@ class HudTests
         Check("failed send restores the draft",Until(()=>!Get<bool>("sending") && Input.Text=="GitHub'a push et" && !string.IsNullOrEmpty(Get<string>("notice")),4000));
         Shut();
 
+        // A click after speaking keeps the recording instead of throwing it away.
+        Input.Clear();
+        Click(Mic.Window);Click(Mic.Window);
+        Until(()=>Get<string>("voiceLabel")=="Dinliyorum…" && SilentCapture.Sink!=null,3000);
+        Pause(60);
+        Tone(false,12);Tone(true,20);Pause(120);
+        Check("a short pause does not end the recording",Listening && Input.TextLength==0);
+        Click(Mic.Window);
+        Tone(false,1);
+        Check("click after speech transcribes it",Until(()=>Input.Text=="GitHub'a push et" && !Listening,3000));
+        Check("finished recording releases the microphone",Until(()=>SilentCapture.Live==0,3000));
+
         // T keeps a running session, X ends it from either view.
         Click(Mic.Window);Click(Mic.Window);
         Until(()=>Get<string>("voiceLabel")=="Dinliyorum…",3000);
@@ -283,7 +295,7 @@ class HudTests
             try
             {
                 var timing=VoiceTimingOptions.Default;
-                timing.EndSilenceMs=400;
+                timing.EndSilenceMs=400;timing.ManualEndSilenceMs=1200;
                 var session=new VoiceSession(null,()=>new SilentCapture(),(pcm,text,stop)=>"GitHub'a push et",()=>new Deaf(),timing);
                 dock=new Dock(session,new T3Bridge(Path.Combine(folder,"missing.cmd")),destination);
                 var start=new System.Windows.Forms.Timer {Interval=50};

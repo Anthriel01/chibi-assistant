@@ -93,7 +93,8 @@ namespace Chibi
                 input.ScrollToCaret();
                 protect.Restart();
                 Flash("Taslak hazır   ·   T");
-                if(!Dictation.LastUsedWhisper) Badge("Taslak hazır · T · Whisper kullanılamadı");
+                if(Dictation.Last==Dictation.Engine.Vosk) Badge("Taslak hazır · T · Yedek tanıyıcı");
+                else if(Dictation.UseAgy && Dictation.Last==Dictation.Engine.Whisper) Badge("Taslak hazır · T · AGY yanıt vermedi");
             };
             voice.Finished+=()=>SetMic(false);
             InitTarget();
@@ -133,7 +134,12 @@ namespace Chibi
         }
         void Tap(object sender,EventArgs e)
         {
-            if(listening) { Off();return; }
+            if(listening)
+            {
+                if(voice.Finish()) { voiceLabel="Çözümleniyor…";ShowLabel(); }
+                else Off();
+                return;
+            }
             if(taps.Enabled) { StartVoice(false);return; }
             taps.Start();mic.ForeColor=Style.Clay;
             Badge("Bir kez daha…");
@@ -224,19 +230,7 @@ namespace Chibi
             foreach(int h in new[]{104,148,192})
                 size.DropDownItems.Add(h+" px",null,delegate {stage.Height=h;Reposition(Location);});
             menu.Items.Add(size);
-            var lang=new ToolStripMenuItem("Dikte dili");
-            foreach(string mode in new[]{"tr","auto","en"})
-            {
-                var choice=new ToolStripMenuItem(mode=="tr" ? "Türkçe + teknik terimler" : mode=="auto" ? "Otomatik / multilingual" : "English");
-                choice.Checked=mode=="tr";
-                choice.Click+=delegate {
-                    foreach(ToolStripMenuItem item in lang.DropDownItems) item.Checked=item==choice;
-                    Dictation.Language=mode;
-                    Badge(Dictation.Installed ? choice.Text : "Whisper kurulu değil");
-                };
-                lang.DropDownItems.Add(choice);
-            }
-            menu.Items.Add(lang);
+            menu.Items.Add(EngineMenu());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Göster / gizle",null,delegate { SetHidden(!hidden); });
             menu.Items.Add("Çıkış",null,delegate { Close(); });

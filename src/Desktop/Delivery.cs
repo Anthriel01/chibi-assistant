@@ -38,6 +38,34 @@ namespace Chibi
             targets.DropDownOpening+=delegate { RefreshTargets(); };
         }
 
+        string EngineFile { get { return Path.Combine(Path.GetDirectoryName(settings),"engine.txt"); } }
+
+        // Audio leaves this computer only after the cloud engine is chosen here.
+        ToolStripMenuItem EngineMenu()
+        {
+            try { Dictation.UseAgy=Dictation.AgyInstalled && File.Exists(EngineFile) && File.ReadAllText(EngineFile).Trim()=="agy"; }
+            catch(IOException) { Dictation.UseAgy=false; }
+            catch(UnauthorizedAccessException) { Dictation.UseAgy=false; }
+            var root=new ToolStripMenuItem("Ses çözücü");
+            var local=new ToolStripMenuItem("Bu bilgisayar · hızlı, daha az doğru") {Checked=!Dictation.UseAgy};
+            var cloud=new ToolStripMenuItem("AGY hesabım · en doğru, ses Google'a gider") {Checked=Dictation.UseAgy,Enabled=Dictation.AgyInstalled};
+            EventHandler pick=delegate(object sender,EventArgs e) {
+                Dictation.UseAgy=sender==cloud;
+                cloud.Checked=Dictation.UseAgy;local.Checked=!Dictation.UseAgy;
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(EngineFile));
+                    File.WriteAllText(EngineFile,Dictation.UseAgy ? "agy" : "local");
+                    Badge(Dictation.UseAgy ? "Ses AGY ile çözülecek" : "Ses bu bilgisayarda çözülecek");
+                }
+                catch(IOException) { Badge("Ses seçimi kaydedilemedi"); }
+                catch(UnauthorizedAccessException) { Badge("Ses seçimi kaydedilemedi"); }
+            };
+            local.Click+=pick;cloud.Click+=pick;
+            root.DropDownItems.Add(cloud);root.DropDownItems.Add(local);
+            return root;
+        }
+
         async void RefreshTargets()
         {
             if(listing || IsDisposed) return;

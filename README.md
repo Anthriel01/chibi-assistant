@@ -12,16 +12,16 @@ Proje kökünde tam kurulumu çalıştır. Bu adım Vosk, Türkçe uyandırma mo
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Voice -Test -Run
 ```
 
-Ses dosyalarını indirmeden başlamak için yalnızca `-Run` kullan. Sonraki açılışlarda doğrudan `build\ChibiAssistant.exe` çalışır. Yeniden derlemeden önce bildirim alanındaki menüden **Çıkış** seç.
+Ses dosyalarını indirmeden başlamak için yalnızca `-Run` kullan. Sonraki açılışlarda proje kökündeki `Asistan.exe` yeterli. Bu dosya bir başlatıcıdır, asıl uygulama `build\` içinde kalır. `scripts\shortcut.ps1` betiğini bir kez çalıştırırsan Windows aramasına “asistan” yazarak da açabilirsin. `-Remove` kısayolu kaldırır. Yeniden derlemeden önce bildirim alanındaki menüden **Çıkış** seç.
 
 ## Kullanım
 
 1. Mavi'ye sağ tıkla ve **T3 sohbeti** menüsünden hedefi seç. Gerekirse **Proje klasörü ekle…** ile projenin sohbetlerini listele. Hedef yerel olarak kaydedilir. Ek klasörler oturum boyunca hatırlanır.
 2. İki yuvarlak düğmeden **_T_** yazı çubuğunu tüplü televizyon geçişiyle açar. Tekrar **_T_** ile taslağı koruyarak küçült.
-3. Mikrofona **tek tık** sıcak modu açar. “Mavi” diye seslenip konuş. **Çift tık** bir kez dinler. **X** mikrofonu kapatır. Yazı çubuğu dinlerken kapalı kalır. Taslak hazır olunca T üzerinde küçük bir nokta belirir.
+3. Mikrofona **tek tık** sıcak modu açar. “Mavi” diye seslenip konuş. **Çift tık** bir kez dinler. Konuştuktan sonra düğmeye tekrar basınca kayıt biter ve metne dönüşür. 2,5 saniye sessizlik de kaydı bitirir. Henüz konuşmadıysan ya da metin çözülürken **X** her şeyi iptal eder. Yazı çubuğu dinlerken kapalı kalır. Taslak hazır olunca T üzerinde küçük bir nokta belirir.
 4. Taslağı **_T_** ile kontrol et. **Enter** veya gönder simgesi metni arka planda iletir. Çubuk açıldığında ve yeni dikte geldiğinde gönderim 750 ms bekler. **Esc** açık çubuğu ve etkin mikrofonu kapatır. Teslim belirsizse yeniden göndermeden önce T3 sohbetini kontrol et.
 
-**Dikte dili** menüsünde Türkçe ve teknik terimler, otomatik dil seçimi ve İngilizce bulunur. Uyandırma sözcüğü her modda Mavi'dir. Ses yerelde işlenir. Whisper kullanılamazsa Türkçe Vosk metni çubukta görünür. Mikrofon başlangıçta kapalıdır.
+Dikte Türkçedir ve İngilizce yazılım terimlerini tanır. **Ses çözücü** menüsünde iki seçenek var. **Bu bilgisayar** varsayılandır ve sesi yerelde çözer. **AGY hesabım** kurulu Antigravity komut satırını kullanır. Daha doğru yazar, yaklaşık 10 saniye sürer ve uyandırma sözcüğünden sonraki kaydı Google'a gönderir. AGY yanıt vermezse yerel çözücü devreye girer. Uyandırma sözcüğü Mavi'dir ve her zaman yerelde algılanır. Mikrofon başlangıçta kapalıdır.
 
 Mavi'yi sürükleyerek taşı. Her tıklama tek bir tepki başlatır. Bağlantılı sahneleri beklemeden görmek için sağ tıkla ve **Sahne oynat** menüsünü aç. **Dante ile düello** dört görsel tarz arasında döner. **Dante ile pizza molası** ayrı bir sahnedir.
 

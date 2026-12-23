@@ -15,6 +15,8 @@ namespace Chibi
     internal sealed class VoiceTimingOptions
     {
         public int EndSilenceMs { get; set; }
+        /// <summary>Longer pause allowed in one-shot mode, where a click can also end the recording.</summary>
+        public int ManualEndSilenceMs { get; set; }
         public int PostWakeNoSpeechTimeoutMs { get; set; }
         public int ManualNoSpeechTimeoutMs { get; set; }
         public int MaxUtteranceMs { get; set; }
@@ -27,9 +29,10 @@ namespace Chibi
             {
                 VoiceTimingOptions opt = new VoiceTimingOptions();
                 opt.EndSilenceMs = 1250;
+                opt.ManualEndSilenceMs = 2500;
                 opt.PostWakeNoSpeechTimeoutMs = 5000;
                 opt.ManualNoSpeechTimeoutMs = 8000;
-                opt.MaxUtteranceMs = 30000;
+                opt.MaxUtteranceMs = 90000;
                 opt.MaxWakeBurstMs = 8000;
                 opt.MinUtteranceSpeechMs = 160;
                 return opt;
@@ -54,6 +57,8 @@ namespace Chibi
         private readonly Func<byte[], string, CancellationToken, string> decodeDelegate;
         private readonly Func<IVoskRecognizer> recognizerOverrideFactory;
         private readonly VoiceTimingOptions timing;
+        // 32 bytes per millisecond. Multiplying by the per-second rate first would overflow past 67 seconds.
+        private int MaxUtteranceBytes { get { return timing.MaxUtteranceMs * (BytesPerSecond / 1000); } }
 
         private readonly object stateLock = new object();
         private long sessionGeneration;
@@ -61,6 +66,8 @@ namespace Chibi
         private BlockingCollection<byte[]> activeQueue;
         private Task activeWorker;
         private bool activeRunning;
+        private volatile bool manualSpeech;
+        private volatile bool finishRequested;
         private bool disposed;
 
         internal Action<Action> Dispatch = action => action();
@@ -131,6 +138,8 @@ namespace Chibi
                 activeCts = myCts;
                 activeQueue = myQueue;
                 activeRunning = true;
+                manualSpeech = false;
+                finishRequested = false;
 
                 string normalizedWake = WakeWordMatcher.NormalizeDisplayWakeWord(wakeWord);
                 Task worker = Task.Run(() => RunSession(myGen, warm, normalizedWake, myCts, myQueue, previousWorker));
@@ -158,6 +167,21 @@ namespace Chibi
             }
 
             CancelQuietly(ctsToCancel, queueToClose);
+        }
+
+        /// <summary>
+        /// Ends a one-shot recording that already contains speech and transcribes it.
+        /// Returns false when there is nothing to keep, so the caller can stop instead.
+        /// </summary>
+        public bool Finish()
+        {
+            lock (stateLock)
+            {
+                if (disposed || !activeRunning || !manualSpeech || finishRequested)
+                    return false;
+                finishRequested = true;
+                return true;
+            }
         }
 
         public void Dispose()
@@ -483,7 +507,7 @@ namespace Chibi
 
                                 if (postWakeAudio != null && postWakeAudio.Length > 0)
                                 {
-                                    AppendBounded(utterancePcm, postWakeAudio, (timing.MaxUtteranceMs * BytesPerSecond) / 1000);
+                                    AppendBounded(utterancePcm, postWakeAudio, MaxUtteranceBytes);
                                     int postMs = Math.Max(1, (int)Math.Round((postWakeAudio.Length * 1000.0) / BytesPerSecond));
                                     captureTotalMs += postMs;
                                     if (VoiceActivityDetector.ComputeRms(postWakeAudio, postWakeAudio.Length) >= 240.0)
@@ -516,13 +540,13 @@ namespace Chibi
                                 for (int i = 0; i < preRoll.Count; i++)
                                 {
                                     byte[] pr = preRoll[i];
-                                    AppendBounded(utterancePcm, pr, (timing.MaxUtteranceMs * BytesPerSecond) / 1000);
+                                    AppendBounded(utterancePcm, pr, MaxUtteranceBytes);
                                     captureTotalMs += Math.Max(1, (int)Math.Round((pr.Length * 1000.0) / BytesPerSecond));
                                     FeedFallbackRecognizer(recognizer, pr, fallbackSegments, ref totalBytesFedToRec);
                                     Array.Clear(pr, 0, pr.Length);
                                 }
 
-                                AppendBounded(utterancePcm, frame, (timing.MaxUtteranceMs * BytesPerSecond) / 1000);
+                                AppendBounded(utterancePcm, frame, MaxUtteranceBytes);
                                 captureTotalMs += frameMs;
                                 FeedFallbackRecognizer(recognizer, frame, fallbackSegments, ref totalBytesFedToRec);
                                 Array.Clear(frame, 0, frame.Length);
@@ -558,7 +582,7 @@ namespace Chibi
                         }
                         else
                         {
-                            AppendBounded(utterancePcm, frame, (timing.MaxUtteranceMs * BytesPerSecond) / 1000);
+                            AppendBounded(utterancePcm, frame, MaxUtteranceBytes);
                             captureTotalMs += frameMs;
                             FeedFallbackRecognizer(recognizer, frame, fallbackSegments, ref totalBytesFedToRec);
                             Array.Clear(frame, 0, frame.Length);
@@ -573,7 +597,11 @@ namespace Chibi
                                 captureSilenceMs += frameMs;
                             }
 
-                            bool reachedEndSilence = captureSilenceMs >= timing.EndSilenceMs;
+                            if (!warm)
+                                manualSpeech = true;
+                            bool finishing = !warm && finishRequested;
+                            int endSilence = !warm && timing.ManualEndSilenceMs > 0 ? timing.ManualEndSilenceMs : timing.EndSilenceMs;
+                            bool reachedEndSilence = finishing || captureSilenceMs >= endSilence;
                             bool reachedMaxLength = captureTotalMs >= timing.MaxUtteranceMs;
 
                             if (reachedEndSilence || reachedMaxLength)
@@ -583,7 +611,7 @@ namespace Chibi
                                 // If only a tiny tail (< MinUtteranceSpeechMs, e.g. end of "Mavi") was heard
                                 // followed by silence, discard that tail and keep waiting for the real utterance
                                 // until the no-speech timeout expires.
-                                if (!enoughSpeech && !reachedMaxLength)
+                                if (!enoughSpeech && !reachedMaxLength && !finishing)
                                 {
                                     captureWaitMs += captureTotalMs;
                                     ClearStream(utterancePcm);
@@ -615,6 +643,7 @@ namespace Chibi
                                     continue;
                                 }
 
+                                manualSpeech = false;
                                 byte[] capturedPcm = utterancePcm.ToArray();
                                 ClearStream(utterancePcm);
 

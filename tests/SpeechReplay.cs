@@ -24,7 +24,7 @@ class SpeechReplay : IAudioCapture
             session.Draft+=s=>{result=s;done.Set();};
             session.Start(warm,"Mavi");
             if(!ready.WaitOne(5000)) return false;
-            for(int i=-8*1280;i<audio.Length+50*1280;i+=1280)
+            for(int i=-8*1280;i<audio.Length+80*1280;i+=1280)
             {
                 var send=sink;
                 if(send==null) break;
@@ -35,14 +35,15 @@ class SpeechReplay : IAudioCapture
             }
             if(!done.WaitOne(30000)) return false;
             Console.WriteLine(result);
-            return Dictation.LastUsedWhisper && result.Contains("GitHub'a push et") &&
+            return Dictation.Last!=Dictation.Engine.Vosk && result.Contains("GitHub'a push et") &&
                 !result.StartsWith("Mavi",StringComparison.OrdinalIgnoreCase);
         }
     }
 
     static int Main(string[] args)
     {
-        if(args.Length!=2) return 2;
+        if(args.Length<2) return 2;
+        Dictation.UseAgy=args.Length>2 && args[2]=="agy";
         bool manual=new SpeechReplay().Run(args[0],false);
         bool warm=new SpeechReplay().Run(args[1],true);
         Console.WriteLine("Manual {0}, warm {1}",manual,warm);
