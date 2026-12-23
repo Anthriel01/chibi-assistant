@@ -23,6 +23,8 @@ namespace Chibi
         public double Left, Right;
         public int Style;
         public Cel Rest;
+        public Cel ArrivalPose=Cel.Sit;
+        public double FrameTime { get; private set; }
         public Scene Current;
         public Scenes(Draw draw) { show=draw; }
 
@@ -33,9 +35,16 @@ namespace Chibi
         static bool Beat(double t,double speed) { return ((int)(t*speed)&1)==0; }
         static Cel Run(double t) { return Beat(t,9) ? Cel.Run : Cel.Stride; }
         double Side { get { return Right>=Left ? 1 : -1; } }
+        double NearEdge { get { return Math.Min(Left,Right); } }
+        double Backstep(double amount) { return Math.Min(amount,Math.Max(0,NearEdge-.5)); }
+        Cel Waking(double t,double duration)
+        {
+            if(t<duration*.62) return ArrivalPose;
+            return ArrivalPose==Cel.Sleep && t<duration*.88 ? Cel.Yawn : Cel.Think;
+        }
         void Hero(Cel cel,double x=0,double y=0,bool flip=false,double size=1)
         {
-            double factor=cel==Cel.Sleep ? .91 : cel==Cel.Sit || cel==Cel.Think || cel==Cel.Yawn ? .86 :
+            double factor=cel==Cel.Sleep || cel==Cel.Sit || cel==Cel.Think || cel==Cel.Yawn ? .88 :
                 cel==Cel.Crouch ? .9 : 1;
             show(0,cel,x,y,size*factor,flip);
         }
@@ -45,22 +54,26 @@ namespace Chibi
         public bool Play(double t)
         {
             // Guests arrive before the sleeper wakes. The following scene starts from that pose.
-            if (Rest!=Cel.Stand)
+            FrameTime=t;
+            if (Rest!=Cel.Stand && (Current==Scene.Dragon || Current==Scene.Courier ||
+                Current==Scene.Arcade || Current==Scene.Kitten || Current==Scene.Rabbit || Current==Scene.Raven))
             {
                 double delay=Rest==Cel.Sleep ? 2.4 : 1.1;
                 if (t<delay)
                 {
-                    double s=Side;
-                    if (Current==Scene.Dragon) Guest(At(Cel.Drake,t<.9 ? 0 : 1),s*Mix(2.2,1.03,Ease(t/.85)),0,.81,s<0);
-                    else if(Current==Scene.Kitten) Guest(Cel.Kit,.76*s,0,.55,s<0);
-                    else if(Current==Scene.Rabbit) Guest(At(Cel.Hare,t<.7 ? 0 : 1),s*.93,0,.56,s<0);
-                    else if(Current==Scene.Raven) Guest(At(Cel.Raven,t<.8 ? 0 : 1),s*.93,0,.59,s<0);
-                    else if(Current==Scene.Courier) Guest(Cel.Courier,1.05*s,0,1,s<0);
-                    else if(Current==Scene.Arcade) Guest(Cel.Ghost,.65*s,.65+.12*Math.Sin(t*6),.36,s<0);
-                    Hero(t<delay*.62 ? Rest : t<delay*.86 ? (Rest==Cel.Sleep ? Cel.Yawn : Cel.Blink) : Cel.Startle);
+                    double s=Side, arrive=Ease(t/.94), lift=(1-arrive)*Math.Abs(Math.Sin(11*t));
+                    if (Current==Scene.Dragon) Guest(At(Cel.Drake,t<.9 ? 0 : 1),s*Mix(2.2,1.03,arrive),0,.83,s<0);
+                    else if(Current==Scene.Kitten) Guest(Cel.Kit,s*Mix(1.85,.95,arrive),.04*lift,.52,s<0);
+                    else if(Current==Scene.Rabbit) Guest(Cel.Hare,s*Mix(1.82,.93,arrive),.24*Arc(t/.94),.56,s<0);
+                    else if(Current==Scene.Raven) Guest(Cel.Raven,s*Mix(1.82,.93,arrive),.54*(1-arrive),.59,s<0);
+                    else if(Current==Scene.Courier) Guest(Cel.Courier,s*Mix(2.3,.92,arrive),.06*lift,1,s<0);
+                    else if(Current==Scene.Arcade) Guest(Cel.Ghost,s*Mix(1.7,.72,arrive),.58+.22*lift,.46,s<0);
+                    Hero(t<delay*.62 ? Rest : Rest==Cel.Sleep && t<delay*.87 ? Cel.Yawn : Cel.Think,
+                        0,0,t>=delay*.62 && s<0);
                     return true;
                 }
                 t-=delay;
+                FrameTime=t;
             }
             switch(Current)
             {
@@ -118,7 +131,8 @@ namespace Chibi
             double s=Side;
             // Let the dragon enter from the roomy side. If the near edge is close,
             // the pair turn around after the scare and race across the long side.
-            bool turn=(s>0 ? Left : Right)<2.5;
+            bool turn=NearEdge<2.5;
+            double bias=turn ? Math.Max(0,1.21-NearEdge) : 0;
             double direction=turn ? s : -s;
             double edge=(direction<0 ? Left : Right)+1.4;
             double end=2.1+Math.Max(1.6,edge/5.4);
@@ -126,15 +140,15 @@ namespace Chibi
             {
                 double pass=turn ? Ease((t-1.1)/1.0) : 0;
                 double start=Rest==Cel.Stand ? Mix(2,1.03,Ease(t)) : 1.03;
-                Guest(At(Cel.Drake,t<.9 ? 1 : t<1.64 ? 2 : 3),s*Mix(start,-.72,pass),0,.83,(s<0)!=(pass>.5));
+                Guest(At(Cel.Drake,t<.9 ? 1 : t<1.64 ? 2 : 3),s*Mix(start,-.72+bias,pass),0,.83,(s<0)!=(pass>.5));
                 Hero(t<.85 ? Cel.Think : t<1.28 ? Cel.Startle : turn && t<2.04 ? Cel.Jump : Cel.Crouch,
-                    .31*s*pass,turn ? 1.02*Arc((t-1.16)/.91) : .2*Arc((t-.85)/.45),direction>0);
+                    (.31+bias)*s*pass,turn ? 1.02*Arc((t-1.16)/.91) : .2*Arc((t-.85)/.45),t<1.28 ? s<0 : direction>0);
             }
             else if(t<end+.55)
             {
-                double x=Mix(turn ? .31 : 0,edge,(t-2.1)/(end-2.1));
+                double x=Mix(turn ? .31+bias : 0,edge,(t-2.1)/(end-2.1));
                 if(t<end) Hero(Run(t),direction*x,.095*Math.Abs(Math.Sin(14*t)),direction>0);
-                Guest(At(Cel.Drake,4+(int)((t-2.1)*11)%4),direction*Mix(turn ? -.72 : -1.03,edge,
+                Guest(At(Cel.Drake,4+(int)((t-2.1)*11)%4),direction*Mix(turn ? -.72+bias : -1.03,edge,
                     (t-2.34)/(end-1.79)),.075*Math.Abs(Math.Sin(12*t)),.93,direction>0);
             }
             else
@@ -200,13 +214,14 @@ namespace Chibi
         bool Kitten(double t)
         {
             double s=Side;
-            double x=Rest==Cel.Stand ? Mix(1.85,.76,Ease(t/1.2)) : .76;
-            if(t>1.65) x=Mix(.76,.52,Ease((t-1.65)/.76));
+            double x=Mix(Rest==Cel.Stand ? 1.85 : .95,.76,Ease(t/1.46));
+            double retreat=Backstep(.25)*Ease((t-1.65)/.76)*(1-Ease((t-3.87)/.96));
+            x-=retreat*.9;
             int pose=t<.52 ? 0 : t<1 ? 1 : t<1.39 ? 2 : t<1.65 ? 3 : t<1.86 ? 4 : t<2.26 ? 5 : t<2.61 ? 6 : 7;
             Guest(At(Cel.Kit,pose),
                 s*x,.69*Arc((t-1.65)/.76),.52,s<0);
             Hero(t<1.65 ? Cel.Crouch : t<2.42 ? Cel.Startle : t<3.85 ? Cel.Laugh : Cel.Sit,
-                -.25*s*Ease((t-1.65)/.76),t>=2.42 && t<3.85 ? .06*Math.Abs(Math.Sin(16*t)) : 0);
+                -s*retreat,t>=2.42 && t<3.85 ? .06*Math.Abs(Math.Sin(16*t)) : 0,s<0);
             return t<4.95;
         }
 
@@ -245,7 +260,7 @@ namespace Chibi
         {
             if(Current==Scene.Arcade)
             {
-                Guest(Cel.Ghost,Side*(.72+.28*Math.Sin(t*4)),.58+.26*Math.Sin(t*6),.46);
+                Guest(Cel.Ghost,Side*(.72+.28*Math.Sin(t*4)),.58+.26*Math.Sin(t*6),.46,Side<0);
                 Hero(t<.65 ? Cel.Startle : t<1.45 ? Cel.Glitch : t<3.6 ? Cel.Pixel : Cel.Red,
                     .12*Math.Sin(11*t),.34*Arc((t-2)/.77));
                 return t<4.2;

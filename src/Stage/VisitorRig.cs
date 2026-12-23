@@ -24,6 +24,9 @@ namespace Chibi
             }
             catch(ArgumentException) { return null; }
             catch(IOException) { return null; }
+            catch(UnauthorizedAccessException) { return null; }
+            catch(OutOfMemoryException) { return null; } // GDI+ also reports malformed images this way.
+            catch(System.Runtime.InteropServices.ExternalException) { return null; }
         }
 
         VisitorRig(Bitmap pose)

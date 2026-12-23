@@ -145,12 +145,6 @@ namespace Chibi
             return IsIdlePose(cel) ? cel : Cel.Sit;
         }
 
-        internal static bool UsesWakeIntro(Scene which,bool interrupted)
-        {
-            return !interrupted && (which==Scene.Dragon || which==Scene.Courier ||
-                which==Scene.Arcade || which==Scene.Kitten || which==Scene.Rabbit || which==Scene.Raven);
-        }
-
         public void Load(string folder)
         {
             var next=new Art(folder);
@@ -297,7 +291,8 @@ namespace Chibi
             if(interrupted) HideUnused(1);
             if(which==Scene.Duel && !art.HasRival) which=Scene.Clockwork;
             scenes.Current=which;
-            scenes.Rest=UsesWakeIntro(which,interrupted) ? NormalizeIdle(Rest) : Cel.Stand;
+            scenes.ArrivalPose=interrupted ? Cel.Think : NormalizeIdle(Rest);
+            scenes.Rest=interrupted ? Cel.Stand : scenes.ArrivalPose;
             if(which==Scene.Duel) scenes.Style=costume++%4;
             var area=Screen.FromPoint(Home).WorkingArea;
             scenes.Left=(double)(Home.X-area.Left)/Height;
@@ -339,7 +334,7 @@ namespace Chibi
             if(actors[index]==null) actors[index]=new Sprite(true);
             bool rig=articulated && Playing && index==0 && (cel==Cel.Wave || cel==Cel.Jump ||
                 cel==Cel.Laugh || cel==Cel.Run || cel==Cel.Stride || cel==Cel.Stand || cel==Cel.Blink);
-            double t=clock.Elapsed.TotalSeconds;
+            double t=scenes.FrameTime;
             if(rig && puppet==null) puppet=new Puppet(art);
             bool changedLayer=!actors[index].Visible;
             int px=Home.X+(int)(Height*x),py=Home.Y-(int)(Height*up),scale=(int)(Height*size);

@@ -252,6 +252,20 @@ class StageTests
 
     static void VerifyGuestPoses()
     {
+        foreach(var scene in new[]{Scene.Dragon,Scene.Courier,Scene.Rabbit,Scene.Raven,Scene.Kitten,Scene.Arcade})
+        foreach(var left in new[]{.58,12.0})
+        {
+            double x=0,y=0,scale=0;bool facing=false;
+            var play=new Scenes(delegate(int actor,Cel cel,double px,double py,double size,bool flip){
+                if(actor==1){x=px;y=py;scale=size;facing=flip;}
+            });
+            play.Current=scene;play.Left=left;play.Right=12.58-left;play.Rest=Cel.Sleep;
+            play.Play(2.399);
+            double startX=x,startY=y,startSize=scale;bool wasFlipped=facing;
+            play.Play(2.401);
+            Check(Math.Abs(startX-x)+Math.Abs(startY-y)+Math.Abs(startSize-scale)<.02 && wasFlipped==facing,
+                "Guest snapped after wake-up in "+scene);
+        }
         foreach(var pair in new Dictionary<Scene,Cel> {
             {Scene.Dragon,Cel.Drake},{Scene.Kitten,Cel.Kit},{Scene.Rabbit,Cel.Hare},
             {Scene.Raven,Cel.Raven},{Scene.Pizza,Cel.Pizza},{Scene.Mail,Cel.Fox}})
