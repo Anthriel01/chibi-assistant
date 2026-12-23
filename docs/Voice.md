@@ -1,0 +1,81 @@
+# Çevrimdışı Ses Modülü
+
+`src/Voice/`, Windows `winmm.dll` (`waveIn`, 16 kHz / 16-bit PCM / mono) ve Alpha Cephei **Vosk** C API'si (`libvosk.dll`, P/Invoke) ile tamamen çevrimdışı çalışır. Ağ isteği yapmaz ve ham sesi hiçbir zaman diske kaydetmez.
+
+## Sözleşme
+
+```csharp
+using (var voice = new VoiceSession())
+{
+    voice.Status   += text => Console.WriteLine(text);
+    voice.Draft    += text => Console.WriteLine(text);
+    voice.Finished += () => Console.WriteLine("Kapalı");
+
+    voice.Start(true, "Mavi");   // sıcak mod: "Mavi" uyandırma sözcüğü + ardışık konuşma
+    // veya:
+    voice.Start(false, null);    // tek seferlik manuel mod
+
+    Console.ReadLine();
+    voice.Stop();                // X mikrofonu ve Vosk kaynaklarını bırakır
+}
+```
+
+- `Start` ve `Stop` UI iş parçacığını hiçbir zaman bloklamaz; tüm ses yükleme, yakalama ve çözümleme arka plan iş parçacığında yürür.
+- Masaüstü uygulaması `Dispatch` üzerinden olayları arayüz iş parçacığına iletir. Önceki oturumdan kalan bildirimler burada elenir.
+- `Draft` yalnızca kesinleşmiş taslağı verir; mesajı otomatik göndermez.
+- **Sıcak mod (`warm = true`)**:
+  - Boşta bekleme sırasında yalnızca hafif enerji/gürültü tabanlı VAD (`VoiceActivityDetector`) çalışır; sessizlikte Vosk çağrılmaz (~0% Vosk CPU).
+  - Uyandırma sözcüğü (`wakeWord`, varsayılan `"Mavi"`) Türkçe büyük/küçük harf kurallarıyla (`tr-TR`) algılanır. `"mavili"` gibi önek çakışmalarını önlemek için uyandırma sözcüğü, ardından gelen sözcük başladığında (tek nefes `"Mavi …"`) veya 80 ms duraklama sonrası kesinleşir.
+  - Yakalanan `pcm16Mono16k` yalnızca uyandırma sözcüğünden **sonraki** konuşmayı içerir.
+  - Konuşma bitince Vosk Türkçe yedek metni (`fallback`) üretilir ve arka planda `Chibi.Dictation.Decode(pcm16Mono16k, fallback, cancel)` çağrılır. Çözücü iptal dışında bir hata fırlatırsa Vosk Türkçe yedeği kullanılır.
+  - `Draft` yayınlandıktan sonra oturum açık kalır ve otomatik olarak sıcak bekleme (`Hazır ("Mavi" deyin)`) durumuna döner.
+- **Manuel tek seferlik mod (`warm = false`)**:
+  - Doğrudan dinlemeye başlar, tek cümleyi yakalar, `Dictation.Decode` başlamadan önce mikrofonu bırakır, taslağı yayınlar ve `Finished` ile kapanır.
+- **Kapatma (`Stop` / `Dispose`)**:
+  - Devam eden `Dictation.Decode` çağrısını `CancellationToken` üzerinden iptal eder, `waveIn` mikrofon tutamacını, Vosk tanıyıcısını ve Vosk model belleğini serbest bırakır.
+  - `Dispose()` önce olay bildirimlerini susturur; kapanan WinForms penceresinde `Control.Invoke` kilitlenmesi oluşmaz.
+
+## Gizlilik ve Bellek
+
+- Ham ses hiçbir zaman diske (`.wav`, geçici dosya vb.) yazılmaz; yalnızca sınırlı bellek içi arabelleklerde tutulur (cümle en çok 30 sn, uyandırma patlaması en çok 8 sn).
+- Ses arabellekleri kullanıldıktan sonra `Array.Clear` ile sıfırlanır.
+
+## Kurulum (Vosk Çalışma Zamanı ve Türkçe Model)
+
+Doğrulanmış kurulum betiği resmi Alpha Cephei paketlerini indirir, boyut ve kriptografik özetlerini (SHA-256 + model için resmi MD5) doğrular, Zip-Slip korumasıyla çıkarır ve geçici dosyaları siler:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup-voice.ps1
+```
+
+Kurulum hedefi (`.gitignore` kapsamında, `.exe` dosyasının yanında):
+
+```text
+build\voice\
+  libvosk.dll            (vosk-win64-0.3.45)
+  libstdc++-6.dll
+  libwinpthread-1.dll
+  libgcc_s_seh-1.dll
+  manifest.json
+  model\                 (vosk-model-small-tr-0.3)
+    final.mdl
+    Gr.fst
+    HCLr.fst
+    mfcc.conf
+    ivector\...
+```
+
+- `VoicePaths` varsayılan olarak `AppDomain.CurrentDomain.BaseDirectory\voice` klasörünü arar (`build\Chibi.exe` için `build\voice\`).
+- `VoskNative`, `libvosk.dll` ve kardeş MinGW DLL'lerini `LoadLibraryExW` (`LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS`) ile güvenli biçimde yükler.
+
+## Derleme ve Test
+
+Gereken başvuru: `System.Web.Extensions.dll` (diğerleri `csc` varsayılanı), x64 hedef. Kaynaklar UTF-8 BOM'ludur.
+
+```bat
+set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+%CSC% /nologo /platform:x64 /warn:4 /warnaserror /out:%TEMP%\VoiceTests.exe /r:System.Web.Extensions.dll src\Voice\*.cs tests\VoiceTests.cs
+%TEMP%\VoiceTests.exe "%CD%\build\voice"
+```
+
+Testler canlı mikrofon kullanmaz ve diske ses dosyası yazmaz. `tests\` ana uygulama derlemesine katılmamalıdır (kendi `Main`'i ve test amaçlı `Dictation` taslağı vardır).
