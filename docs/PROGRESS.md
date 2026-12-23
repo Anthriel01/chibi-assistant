@@ -1,15 +1,21 @@
 ﻿# Chibi Assistant ilerleme kaydı
-Son güncelleme 2026-12-23 20:24 · ana oturum
+Son güncelleme 2026-12-23 21:15 · Claude oturumu
 
 ## Şu an
-- Windows x64 sürümü derlendi. 27 sahne, 136 paketlenmiş kare ve iki ses modu test edildi. Uygulama mikrofonu kapalı başlatır.
+- Ses, sahne akıcılığı, başlatıcı ve ikon tamam. Uygulama temiz sürümden derlendi ve mikrofon kapalı başlar.
+- Çalışma klasöründe commitlenmemiş, önceki oturumdan yarım kalan bir düello çalışması var: `assets/dante.png`, `Dock.cs`, `Art.cs`, `Theatre.cs`, `Visits.cs`, `package.ps1`, `import-guest.ps1`. `AtlasTests` bu sayfanın 01 karesinde hata veriyor. `tests/SceneReel.cs` (kare ve video inceleme aracı) `Scenes.DuelStyles` alanına bağlı olduğu için o da commitlenmedi.
 
 ## Sırada
-1. Kullanıcının kendisinin başlattığı gerçek mikrofon oturumunda farklı ses düzeylerinde uyandırma, teknik terimler ve çevre gürültüsünü değerlendir. Kullanıcının onayıyla ilk gerçek T3 iletimini kontrol et.
-2. Çoklu monitör, karışık DPI ve uzun süreli açık oturumda konum, kaynak bırakma ve ses modeli yükleme gecikmelerini ölç.
-3. İsteğe bağlı yerel işaret karakteri için farklı stil paketlerini destekle. Mevcut eklemler tek tam boy referansa göre ayarlı.
+1. Kullanıcı özgün referansları kendisi düzeltecek. Ejderha ve kedide eski çizimlere (`guests.png`) dönüş kararı bekleniyor. Eski sayfada bu karakterler için daha az poz var.
+2. Kullanıcının kendisinin başlattığı gerçek mikrofon oturumunda farklı ses düzeylerinde uyandırma, teknik terimler ve çevre gürültüsünü değerlendir. Kullanıcının onayıyla ilk gerçek T3 iletimini kontrol et.
+3. Çoklu monitör, karışık DPI ve uzun süreli açık oturumda konum, kaynak bırakma ve ses modeli yükleme gecikmelerini ölç.
+4. İsteğe bağlı yerel işaret karakteri için farklı stil paketlerini destekle. Mevcut eklemler tek tam boy referansa göre ayarlı.
 
 ## Bitti
+- İsteğe bağlı AGY dikte çözücüsü, konuşma sonrası tıklamayla bitirme, 90 sn sınır · 79e3e07. Aynı 8 insan kaydında kelime hatası %15'ten %2'ye indi, yanıt yaklaşık 10 sn. Yalnızca kayıtlarla denendi, gerçek mikrofon açılmadı.
+- `Asistan.exe` başlatıcısı ve Başlat menüsü kısayolu · 788367d. İkon Mavi'nin mevcut çiziminden üretilir.
+- Bakış yönleri, konuk boyutları, giriş ve çıkışlar, sıçrama süreleri · 8bdea30, 2a644f0 ve son commit. Neon ve Carbon sahneleri video olarak izledi. Tıklama tepkileri tek poz kuralını korur.
+- Sahne zamanlayıcısı 30 ms yerine 15 ms. Penceresiz ölçümde 29 yerine 55 kare/sn. Beklerken zamanlayıcı kapalı.
 - Kompakt mikrofon ve italik T, tüplü televizyon geçişi, yazma odağı ve onay koruması · ccc7a97. Görünmeyen Windows masaüstünde 56 kontrol geçti. 12 aç/kapa turunda GDI nesneleri 113 olarak kaldı. Testte renkli arka plan ve ekran kaydı yok.
 - Oturma, düşünme ve uyku, tek tıklamada tek tepki, dar kapı labirenti · 7e4af43. İlk otomatik sahne 6–9 dk, sonrakiler 12–18 dk, dinlenme pozu değişimi 3–5 dk.
 - 4 × 2 konuk sayfaları ve altı yeni poz paketi · 8a60f93. Altı konuk sayfasındaki tüm 48 pozun önbellek temizliği öncesi ve sonrası denetimi geçti.
