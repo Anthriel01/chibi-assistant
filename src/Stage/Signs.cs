@@ -21,7 +21,7 @@ namespace Chibi
                     break;
                 case Scene.Igni:
                     Hero(p<1.8 ? Cel.Think : p<2.4 ? Cel.Startle : Cel.Cheer);
-                    show(2,p<1.8 ? Cel.Candy : Cel.Toast,.48*s,.27+.06*Math.Sin(p*4),.68,s<0);
+                    show(2,p<1.8 ? Cel.Candy : Cel.Toast,.64*s,.27+.06*Math.Sin(p*4),.68,s<0);
                     if(p>.42 && p<1.95) show(3,Cel.Fire,.99*s,.34,.54+.04*Math.Sin(p*20),s<0);
                     break;
                 case Scene.Quen:

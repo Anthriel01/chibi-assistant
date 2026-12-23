@@ -34,6 +34,8 @@ namespace Chibi
         Bitmap last;
         int lastSize;
         bool lastFlip;
+        Point lastPosition;
+        double lastAngle;
 
         public Sprite(bool passive)
         {
@@ -90,10 +92,10 @@ namespace Chibi
 
         public void Place(Bitmap frame,int x,int baseline,int scale,bool flip,bool moving=false,double angle=0)
         {
-            if(!moving && last==frame && lastSize==scale && lastFlip==flip)
+            if(Visible && !moving && last==frame && lastSize==scale && lastFlip==flip && angle==lastAngle)
             {
-                var p=new Point(x-Width/2,baseline-Height);
-                if(Location!=p) Location=p;
+                var p=new Point(x-surface.Width/2,baseline-surface.Height);
+                if(lastPosition!=p) {Location=p;lastPosition=p;}
             }
             else
             {
@@ -118,6 +120,7 @@ namespace Chibi
                 if(!UpdateLayeredWindow(Handle,IntPtr.Zero,ref dst,ref size,dc,ref src,0,ref blend,2))
                     throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
                 last=moving ? null : frame;lastSize=scale;lastFlip=flip;
+                lastPosition=dst;lastAngle=angle;
             }
             if(!Visible) Show();
         }

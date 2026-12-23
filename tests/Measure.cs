@@ -9,6 +9,10 @@ class Measure
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        bool first;
+        using(var gate=new System.Threading.Mutex(true,@"Local\ChibiAssistant.Desktop",out first))
+        {
+        if(!first) { Console.WriteLine("Close the desktop app before measuring."); return; }
         using(var dock=new Dock())
         using(var p=Process.GetCurrentProcess())
         using(var timer=new Timer())
@@ -31,6 +35,7 @@ class Measure
             };
             timer.Start();
             Application.Run(dock);
+        }
         }
     }
 }

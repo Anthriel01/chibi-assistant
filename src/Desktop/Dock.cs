@@ -101,7 +101,7 @@ namespace Chibi
             tray=new NotifyIcon { Text=Text,Visible=true,ContextMenuStrip=menu,Icon=SystemIcons.Application };
             tray.DoubleClick+=delegate { SetHidden(!hidden); };
             Shown+=delegate {
-                Reposition(Location); Owner=plate; ShowLabel();
+                Reposition(Location); Owner=plate; BringToFront(); ShowLabel();
             };
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplayChanged;
         }
@@ -183,7 +183,7 @@ namespace Chibi
         {
             hidden=value;
             if(value) { Off();Hide();plate.Hide();stage.Pause(true); }
-            else { plate.Show();Show();stage.Pause(false); }
+            else { Reposition(Location);Show();BringToFront();stage.Pause(false); }
         }
         void MakeMenu()
         {

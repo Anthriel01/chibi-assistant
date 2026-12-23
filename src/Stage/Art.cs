@@ -400,6 +400,15 @@ namespace Chibi
             }
             return output;
         }
+        public void Trim(Cel rest)
+        {
+            for(int i=2;i<Count;i++)
+            {
+                if(i==(int)rest || cache[i]==null) continue;
+                cache[i].Dispose();cache[i]=null;cached--;
+            }
+        }
+
         public void Validate()
         {
             if(Frame(0)==null) throw new InvalidDataException("İlk kare boş.");

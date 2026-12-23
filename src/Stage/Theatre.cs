@@ -8,7 +8,8 @@ namespace Chibi
 {
     internal sealed class Theatre : IDisposable
     {
-        readonly Timer animation=new Timer { Interval=16 };
+        readonly Timer animation=new Timer { Interval=30 };
+        readonly Timer release=new Timer { Interval=12000 };
         readonly Timer idle=new Timer();
         readonly Timer blink=new Timer();
         readonly Timer settle=new Timer();
@@ -35,6 +36,14 @@ namespace Chibi
             actors[0]=new Sprite(false);
             scenes=new Scenes(DrawActor);
             Load(folder);
+            release.Tick+=delegate {
+                release.Stop();
+                if(Playing) return;
+                if(puppet!=null) { puppet.Dispose(); puppet=null; }
+                for(int i=1;i<actors.Length;i++)
+                    if(actors[i]!=null) {actors[i].Dispose();actors[i]=null;}
+                art.Trim(Rest);
+            };
             animation.Tick+=delegate { Frame(); };
             idle.Tick+=delegate {
                 int choice=Pick((int)Scene.Ball,Scenes.Names.Length,ref lastSpecial);
@@ -61,7 +70,9 @@ namespace Chibi
             try { next.Validate(); }
             catch { next.Dispose(); throw; }
             if(puppet!=null) {puppet.Dispose();puppet=null;}
-            articulated=string.Equals(folder,Path.Combine(Art.Root,"Mavi"),StringComparison.OrdinalIgnoreCase);
+            articulated=string.Equals(Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar),Path.Combine(Art.Root,"Mavi"),StringComparison.OrdinalIgnoreCase)
+                && next.HasActions && next.Measure(Cel.Stand)==new Size(117,192)
+                && next.Measure(Cel.Run).Width>=135 && next.Measure(Cel.Run).Width<=149;
             if(art!=null) art.Dispose();
             art=next;
             Pack=folder;
@@ -87,7 +98,7 @@ namespace Chibi
         {
             paused=value;
             StopTimers();
-            if(value) { HideUnused(0); busy(false); }
+            if(value) { HideUnused(0); release.Start(); busy(false); }
             else Reset();
         }
 
@@ -120,6 +131,7 @@ namespace Chibi
             idle.Interval=cooldown ? dice.Next(360000,660001) : dice.Next(180000,300001);
             settle.Interval=dice.Next(65000,100001);
             idle.Start(); settle.Start();
+            release.Start();
         }
 
         public void Pose(Cel cel)
@@ -139,7 +151,10 @@ namespace Chibi
         {
             if(paused) return;
             automatic=fromIdle;
+            bool interrupted=Playing;
             StopTimers();
+            release.Stop();
+            if(interrupted) {HideUnused(1);Rest=Cel.Stand;}
             if(which==Scene.Duel && !art.HasRival) which=Scene.Clockwork;
             scenes.Current=which;
             scenes.Rest=which==Scene.Dragon || which==Scene.Courier || which==Scene.Arcade || which==Scene.Kitten ? Rest : Cel.Stand;
@@ -167,8 +182,10 @@ namespace Chibi
             double t=clock.Elapsed.TotalSeconds;
             if(rig && puppet==null) puppet=new Puppet(art);
             var image=rig ? puppet.Sample(cel,t) : art[cel];
+            bool changedLayer=!actors[index].Visible;
             actors[index].Place(image,Home.X+(int)(Height*x),Home.Y-(int)(Height*up),
                 (int)(Height*size),flip,rig || cel==Cel.Ball,cel==Cel.Ball ? t*330 : 0);
+            if(changedLayer && index>0 && scenes.Current==Scene.Doors && Star.Visible) Star.BringToFront();
         }
 
         void HideUnused(int bits)
@@ -179,7 +196,7 @@ namespace Chibi
         public void Dispose()
         {
             StopTimers();
-            foreach(var t in new[]{animation,idle,blink,settle}) t.Dispose();
+            foreach(var t in new[]{animation,idle,blink,settle,release}) t.Dispose();
             foreach(var sprite in actors) if(sprite!=null) sprite.Dispose();
             if(puppet!=null) puppet.Dispose();
             art.Dispose();
