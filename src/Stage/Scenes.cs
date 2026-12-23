@@ -166,14 +166,14 @@ namespace Chibi
 
         bool Doors(double t)
         {
-            const double NominalFront=.86, NominalSpan=.92, DoorHalf=.48;
-            double total=Math.Max(.6,Left+Right);
-            double full=2*(NominalSpan+DoorHalf*NominalFront);
-            double scale=Math.Min(1,total/full);
-            double front=NominalFront*scale, span=NominalSpan*scale, pad=DoorHalf*front;
-            double s=Right>=Left ? 1 : -1;
-            double minCenter=-Left+span+pad, maxCenter=Right-span-pad;
-            double center=minCenter<=maxCenter ? Math.Max(minCenter,Math.Min(maxCenter,s*span)) : (Right-Left)*.5;
+            const double NominalFront=.86, NominalSpan=.92, DoorHalf=.48, MinScale=.55;
+            const double NominalReach=NominalSpan+DoorHalf*NominalFront;
+            // Stay centered on the HUD by shrinking toward the near edge. Drift only once the doors would get too small.
+            double fit=Math.Max(.6,Left+Right)/(2*NominalReach);
+            double scale=Math.Min(1,Math.Min(fit,Math.Max(MinScale,NearEdge/NominalReach)));
+            double front=NominalFront*scale, span=NominalSpan*scale, reach=NominalReach*scale;
+            double s=Side;
+            double center=Math.Max(reach-Left,0)-Math.Max(reach-Right,0);
             int lap=(int)(t/1.45);
             double phase=t/1.45-lap;
             for(int i=0;i<3 && lap<3;i++)

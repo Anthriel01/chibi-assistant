@@ -75,11 +75,17 @@ class StageTests
             new[]{7.0,7.0},
             new[]{1.4,1.6}, new[]{1.6,1.4},
             new[]{0.9,0.9}, new[]{0.6,1.2}, new[]{1.2,0.6},
-            new[]{0.5,1.0}, new[]{1.0,0.5}
+            new[]{0.5,1.0}, new[]{1.0,0.5},
+            // Default corner and hard screen edge at 104, 140, 148 and 192 px, in both directions.
+            new[]{12.29,1.42}, new[]{1.42,12.29},
+            new[]{17.0,1.46}, new[]{1.46,17.0},
+            new[]{12.6,1.086}, new[]{1.086,12.6},
+            new[]{11.9,1.027}, new[]{1.027,11.9},
+            new[]{9.2,0.792}, new[]{0.792,9.2}
         };
         foreach(double[] layout in layouts)
         {
-            double left=layout[0], right=layout[1];
+            double left=layout[0], right=layout[1], near=Math.Min(left,right);
             var xs=new double[8];
             var ys=new double[8];
             var sizes=new double[8];
@@ -100,6 +106,22 @@ class StageTests
             Check(span0>span1 && span1>span2,"Door maze lost horizontal perspective");
             Check(sizes[1]>sizes[3] && sizes[3]>sizes[5],"Door maze lost size perspective");
             Check(ys[1]<ys[3] && ys[3]<ys[5],"Door maze lost vertical perspective");
+            // The HUD sits at x=0. Every reachable HUD position has at least .79 on its near side.
+            double middle=(xs[1]+xs[2])/2;
+            string where=string.Format(" at [-{0},{1}]: center {2:F3}, front {3:F3}",left,right,middle,sizes[1]);
+            for(int row=1;row<3;row++)
+                Check(Math.Abs((xs[1+row*2]+xs[2+row*2])/2-middle)<1e-9,"Door rows are not aligned"+where);
+            if(near>=.79) Check(Math.Abs(middle)<1e-9,"Door maze is not centered on the HUD"+where);
+            else
+            {
+                // Tighter than the HUD can get: drift inward only as far as the doors need to fit.
+                double half=span0/2+.48*sizes[1];
+                double needed=Math.Max(0,half-near);
+                Check(Math.Abs(middle)<=needed+1e-6 && Math.Abs(middle)<=.25,"Door maze drifted too far"+where);
+                Check(middle*(right-left)>=-1e-9,"Door maze drifted toward the near edge"+where);
+            }
+            Check(sizes[1]<=.86+1e-9 && (left+right<1.5 || sizes[1]>=.47),"Door maze scale is out of range"+where);
+            if(near>=1.34) Check(sizes[1]>=.86-1e-9,"Door maze shrank with room to spare"+where);
             // Check every frame stays inside edges.
             for(int f=0;play.Play(f/40.0);f++) { }
         }
