@@ -9,29 +9,35 @@ namespace Chibi
     internal sealed partial class Dock : Form
     {
         readonly Theatre stage;
-        readonly VoiceSession voice=new VoiceSession();
-        readonly Button mic,stop,send;
+        readonly VoiceSession voice;
+        readonly Button mic,type,send;
+        readonly Font glyphs=new Font("Segoe MDL2 Assets",13), serif=new Font("Georgia",14,FontStyle.Bold|FontStyle.Italic);
         readonly TextBox input;
         readonly Label prompt;
         readonly Sprite plate=new Sprite(true);
         readonly Bitmap skin;
         readonly Timer taps=new Timer {Interval=SystemInformation.DoubleClickTime};
-        readonly ToolTip hint=new ToolTip();
+        readonly ToolTip hint=new ToolTip { ShowAlways=true };
         readonly ContextMenuStrip menu=new ContextMenuStrip();
         readonly NotifyIcon tray;
         bool listening,dragging,moved,hidden;
         string notice,voiceLabel;
         Point down,origin;
         readonly int inset;
+        readonly float dpi;
 
-        public Dock()
+        public Dock() : this(new VoiceSession(),new T3Bridge(),null) { }
+
+        // Tests pass a silent session, an offline bridge and their own destination file.
+        internal Dock(VoiceSession session,T3Bridge link,string destination)
         {
+            voice=session;bridge=link;
+            settings=destination ?? DefaultSettings;
             Text="Chibi Assistant";
             AutoScaleMode=AutoScaleMode.None;
             ForeColor=Style.Cream; BackColor=Style.Ink; Font=new Font("Segoe UI",10);
             FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; TopMost=true;
             StartPosition=FormStartPosition.Manual;
-            float dpi;
             using(var g=Graphics.FromHwnd(IntPtr.Zero)) dpi=g.DpiX/96f;
             int unit=Math.Max(SystemInformation.MinWindowTrackSize.Height,(int)Math.Round(36*dpi));
             inset=(int)Math.Round(17*dpi);
@@ -41,15 +47,14 @@ namespace Chibi
             Location=new Point(area.Right-Width-64,area.Bottom-Height-35);
             stage=new Theatre(Path.Combine(Art.Root,"Mavi"),delegate(bool busy) { });
             stage.Height=(int)(140*dpi);
-            mic=Style.Button(this,"\uE720",0,0,unit,unit,Tap);
-            mic.Font=new Font("Segoe MDL2 Assets",13);
+            mic=Style.Button(this,Style.MicGlyph,0,0,unit,unit,Tap);
+            mic.Font=glyphs;
             mic.AccessibleName="Mikrofon";
             send=Style.Button(this,"\uE724",Width-2*unit,0,unit,unit,delegate{Submit();});
-            send.Font=new Font("Segoe MDL2 Assets",12);send.AccessibleName="Gönder";
+            send.Font=glyphs;send.AccessibleName="Gönder";
             send.ForeColor=Style.Clay;
-            stop=Style.Button(this,"•••",Width-unit,0,unit,unit,delegate {
-                if(listening || taps.Enabled) Off(); else menu.Show(this,new Point(0,0),ToolStripDropDownDirection.AboveLeft);
-            });
+            type=Style.Button(this,"T",Width-unit,0,unit,unit,delegate { Toggle(false); });
+            type.Font=serif;type.AccessibleName="Küçült";
             input=new TextBox { BorderStyle=BorderStyle.None,BackColor=Style.Ink,ForeColor=Style.Cream,
                 Font=Font,Width=Width-3*unit-12,Left=unit+6,MaxLength=T3Bridge.MaxMessageLength,
                 AccessibleName="T3 mesajı",TabIndex=0 };
@@ -62,19 +67,20 @@ namespace Chibi
             prompt.BringToFront();
             input.KeyDown+=delegate(object o,KeyEventArgs e) {
                 if(e.KeyCode==Keys.Enter) {e.SuppressKeyPress=true; Submit();}
-                if(e.KeyCode==Keys.Escape) {e.SuppressKeyPress=true;Off();ActiveControl=null;}
             };
-            input.TextChanged+=delegate { prompt.Visible=!input.Focused && input.TextLength==0; if(!hidden) stage.Activity(); };
-            input.GotFocus+=delegate { prompt.Visible=false; if(!listening) Badge(null); };
+            input.TextChanged+=delegate { prompt.Visible=!input.Focused && input.TextLength==0; if(!hidden) stage.Activity(); RefreshHud(); };
+            input.GotFocus+=delegate { prompt.Visible=false; };
+            input.KeyPress+=delegate(object o,KeyPressEventArgs e) {
+                if(notice!=null && !char.IsControl(e.KeyChar)) Badge(null);
+            };
             input.LostFocus+=delegate {prompt.Visible=input.TextLength==0;};
-            hint.SetToolTip(mic,"Tek tık   ·   Mavi diye seslen\nÇift tık   ·   Şimdi konuş");
-            hint.SetToolTip(stop,"Seçenekler");
+            hint.SetToolTip(type,"Küçült   ·   Esc");
             taps.Tick+=delegate { StartVoice(true); };
             voice.Dispatch=Post;
             voice.Status+=s=> {
                 if(!listening) return;
                 if(s.StartsWith("Ses hatası") || s.Contains("algılanmadı")) Badge(s);
-                else if(s!="Kapalı") { voiceLabel=s;ShowLabel(); }
+                else if(s!="Kapalı") { voiceLabel=s;Heard(s);ShowLabel(); }
             };
             voice.Draft+=s=> {
                 if(!listening) return;
@@ -86,7 +92,8 @@ namespace Chibi
                 else if(!input.Focused) input.Select(0,0);
                 input.ScrollToCaret();
                 protect.Restart();
-                if(!Dictation.LastUsedWhisper) Badge("Vosk · Whisper kullanılamadı");
+                Flash("Taslak hazır   ·   T");
+                if(!Dictation.LastUsedWhisper) Badge("Taslak hazır · T · Whisper kullanılamadı");
             };
             voice.Finished+=()=>SetMic(false);
             InitTarget();
@@ -98,11 +105,9 @@ namespace Chibi
             };
             stage.Star.ContextMenuStrip=ContextMenuStrip=menu;
             MakeMenu();
+            InitHud();
             tray=new NotifyIcon { Text=Text,Visible=true,ContextMenuStrip=menu,Icon=SystemIcons.Application };
             tray.DoubleClick+=delegate { SetHidden(!hidden); };
-            Shown+=delegate {
-                Reposition(Location); Owner=plate; BringToFront(); ShowLabel();
-            };
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplayChanged;
         }
 
@@ -115,7 +120,7 @@ namespace Chibi
         }
 
         void DisplayChanged(object sender,EventArgs e) { Post(delegate {Reposition(Location);}); }
-        void Badge(string s) { notice=s; ShowLabel(); }
+        void Badge(string s) { notice=s; Flash(s); ShowLabel(); }
         void ShowLabel()
         {
             string label=(listening ? voiceLabel : null) ?? notice ?? "Mesaj yaz…";
@@ -124,29 +129,33 @@ namespace Chibi
             Cue(input.Handle,0x1501,new IntPtr(1),label);
             hint.SetToolTip(input,notice ?? TargetHint);
             hint.SetToolTip(send,TargetHint);
+            RefreshHud();
         }
         void Tap(object sender,EventArgs e)
         {
             if(listening) { Off();return; }
             if(taps.Enabled) { StartVoice(false);return; }
-            taps.Start();mic.ForeColor=Style.Clay;stop.Text="×";
+            taps.Start();mic.ForeColor=Style.Clay;
             Badge("Bir kez daha…");
         }
 
         void StartVoice(bool warm)
         {
             taps.Stop();
+            if(open) Toggle(false);
             stage.Reset();
-            voiceLabel="Hazırlanıyor…";
+            flash=null;voiceLabel="Hazırlanıyor…";
             SetMic(true);
             try { voice.Start(warm,"Mavi"); }
             catch(Exception ex) { SetMic(false); Badge(ex.Message); }
         }
         void SetMic(bool on)
         {
-            listening=on;mic.ForeColor=on ? Style.Clay : Style.Cream; stop.Text=on ? "×" : "•••";
-            hint.SetToolTip(stop,on ? "Mikrofonu kapat" : "Seçenekler");
-            if(!on) {voiceLabel=null;if(notice=="Bir kez daha…") notice=null;}
+            listening=on;mic.ForeColor=on ? Style.Clay : Style.Cream; mic.Text=on ? Style.CrossGlyph : Style.MicGlyph;
+            mic.AccessibleName=on ? "Mikrofonu kapat" : "Mikrofon";
+            if(!on) voiceLabel=null;
+            if(notice=="Bir kez daha…") notice=null;
+            if(flash=="Bir kez daha…") flash=null;
             ShowLabel();
         }
         void Off() {taps.Stop(); voice.Stop(); SetMic(false);}
@@ -177,13 +186,13 @@ namespace Chibi
                 Math.Max(a.Top+stage.Height+4,Math.Min(pos.Y,a.Bottom-Height-inset)));
             stage.MoveTo(new Point(Left+Width/2,Top-inset/2-2));
             if(!dragging) stage.Reset();
-            if(!hidden) plate.Place(skin,Left+Width/2,Bottom+inset/2,192,false);
+            PlaceHud();
         }
         void SetHidden(bool value)
         {
             hidden=value;
-            if(value) { Off();Hide();plate.Hide();stage.Pause(true); }
-            else { Reposition(Location);Show();BringToFront();stage.Pause(false); }
+            if(value) { Off();HideHud();stage.Pause(true); }
+            else { Reposition(Location);SettleHud(false);stage.Pause(false); }
         }
         void MakeMenu()
         {
@@ -241,6 +250,7 @@ namespace Chibi
         {
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplayChanged;
             tray.Visible=false;tray.Dispose();taps.Dispose();voice.Dispose();stage.Dispose();
+            CloseHud();
             Owner=null;
             lifetime.Cancel();lifetime.Dispose();skin.Dispose();plate.Dispose();hint.Dispose();menu.Dispose();
             base.OnFormClosed(e);
@@ -250,9 +260,15 @@ namespace Chibi
             if(sending && e.CloseReason==CloseReason.UserClosing)
             {
                 e.Cancel=true;
-                hint.Show("T3’e teslim sürüyor. Gönderimden sonra kapatabilirsin.",this,0,-35,4000);
+                const string wait="T3’e teslim sürüyor. Gönderimden sonra kapatabilirsin.";
+                if(Visible) hint.Show(wait,this,0,-35,4000); else { Flash(wait);RefreshHud(); }
             }
             base.OnFormClosing(e);
+        }
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if(disposing) { glyphs.Dispose();serif.Dispose(); }
         }
     }
 }

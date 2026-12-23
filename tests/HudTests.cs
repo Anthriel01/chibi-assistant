@@ -1,0 +1,310 @@
+﻿using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+using Chibi;
+
+// Runs the real desktop shell with a silent capture and a t3 path that does not exist.
+class HudTests
+{
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+    static extern IntPtr CreateDesktop(string name,IntPtr device,IntPtr mode,uint flags,uint access,IntPtr attributes);
+    [DllImport("user32.dll",SetLastError=true)] static extern bool SetThreadDesktop(IntPtr desktop);
+    [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern int GetGuiResources(IntPtr process,int kind);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
+
+    sealed class SilentCapture : IAudioCapture
+    {
+        public static int Live,Starts;
+        public static volatile Action<byte[],int> Sink;
+        public void Start(Action<byte[],int> frame) { Interlocked.Increment(ref Live);Starts++;Sink=frame; }
+        public void Stop() { }
+        public void Dispose() { if(Interlocked.Exchange(ref done,1)==0) {Sink=null;Interlocked.Decrement(ref Live);} }
+        int done;
+    }
+    sealed class Deaf : IVoskRecognizer
+    {
+        static VoskDecodedResult None { get { return new VoskDecodedResult("",null); } }
+        public int AcceptWaveform(byte[] pcm,int length) { return 0; }
+        public VoskDecodedResult GetResult() { return None; }
+        public VoskDecodedResult GetPartialResult() { return None; }
+        public VoskDecodedResult GetFinalResult() { return None; }
+        public void Reset() { }
+        public void Dispose() { }
+    }
+
+    static Dock dock;
+    static int checks;
+    static Exception failure;
+
+    static T Get<T>(string name)
+    {
+        return (T)typeof(Dock).GetField(name,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(dock);
+    }
+    static void Check(string what,bool ok)
+    {
+        if(!ok) throw new Exception("FAILED: "+what);
+        checks++;Console.WriteLine("ok   "+what);
+    }
+    static bool Until(Func<bool> done,int ms)
+    {
+        var sw=Stopwatch.StartNew();
+        while(!done()) { if(sw.ElapsedMilliseconds>ms) return false;Application.DoEvents();Thread.Sleep(3); }
+        return true;
+    }
+    static void Pause(int ms) { Until(()=>false,ms); }
+    static void Click(Control c)
+    {
+        var at=(IntPtr)((c.Height/2<<16)|(c.Width/2));
+        SendMessage(c.Handle,0x201,(IntPtr)1,at);SendMessage(c.Handle,0x202,IntPtr.Zero,at);
+    }
+    static void Key(Control c,Keys key) { PostMessage(c.Handle,0x100,(IntPtr)(int)key,(IntPtr)1);Pause(30); }
+    static void Tone(bool loud,int frames)
+    {
+        for(int f=0;f<frames;f++)
+        {
+            var pcm=new byte[1280];
+            if(loud) for(int i=0;i<640;i++)
+            {
+                short v=(short)(9000*Math.Sin(i*2*Math.PI*220/16000));
+                pcm[2*i]=(byte)v;pcm[2*i+1]=(byte)(v>>8);
+            }
+            var sink=SilentCapture.Sink;
+            if(sink!=null) sink(pcm,pcm.Length);
+            Pause(4);
+        }
+    }
+    static Orb Mic { get { return Get<Orb>("micOrb"); } }
+    static Orb Text { get { return Get<Orb>("textOrb"); } }
+    static TextBox Input { get { return Get<TextBox>("input"); } }
+    static bool Moving { get { return Get<System.Windows.Forms.Timer>("beam").Enabled; } }
+    static bool Listening { get { return Get<bool>("listening"); } }
+    static bool IsCompact { get { return !dock.Visible && !Moving && Mic.Window.Visible && Text.Window.Visible && !Get<Sprite>("plate").Visible; } }
+    static bool IsOpen { get { return dock.Visible && !Moving && !Mic.Window.Visible && !Text.Window.Visible && Get<Sprite>("plate").Visible; } }
+    static void Open() { Click(Text.Window);Check("T opens the bar",Until(()=>IsOpen,3000)); }
+    static void Shut() { Click(Get<Button>("type"));Check("T in the bar returns to compact",Until(()=>IsCompact,3000)); }
+
+    static void Body()
+    {
+        Check("starts compact with the bar hidden",Until(()=>IsCompact,2000));
+        Pause(120);
+
+        Rectangle a=Mic.Window.Bounds,b=Text.Window.Bounds;
+        Check("round buttons are equal squares with a gap",a.Size==b.Size && a.Width==a.Height && b.Left-a.Right>=8 && a.Top==b.Top);
+        Check("pair is centered under the character",Math.Abs((a.Left+b.Right)/2-(dock.Left+dock.Width/2))<=1);
+        int cy=a.Top+a.Height/2;
+        Check("disc centers take the mouse",WindowFromPoint(new Point(a.Left+a.Width/2,cy))==Mic.Window.Handle &&
+            WindowFromPoint(new Point(b.Left+b.Width/2,cy))==Text.Window.Handle);
+        int misses=0,wrong=0;
+        double r=a.Width/2.0;
+        for(int y=0;y<a.Height;y++) for(int x=0;x<a.Width;x++)
+        {
+            double d=Math.Sqrt((x+.5-r)*(x+.5-r)+(y+.5-r)*(y+.5-r));
+            bool hit=WindowFromPoint(new Point(a.Left+x,a.Top+y))==Mic.Window.Handle;
+            if(d<r-1.5 && !hit) misses++;
+            if(d>r+1 && hit) wrong++;
+        }
+        Check("hitbox follows the circle ("+misses+" holes, "+wrong+" outside)",misses==0 && wrong==0);
+        var gap=WindowFromPoint(new Point((a.Right+b.Left)/2,cy)); Check("gap passes through",!Application.OpenForms.Cast<Form>().Any(f=>f.Visible && f.Handle==gap));
+        SendMessage(Mic.Window.Handle,0x201,(IntPtr)1,IntPtr.Zero);SendMessage(Mic.Window.Handle,0x202,IntPtr.Zero,IntPtr.Zero);
+        Check("corner press does nothing",!Listening && !Get<System.Windows.Forms.Timer>("taps").Enabled);
+
+        // Microphone from compact mode.
+        Click(Mic.Window);
+        Check("first tap waits for a second",!Listening && Get<System.Windows.Forms.Timer>("taps").Enabled);
+        Check("single tap starts warm mode",Until(()=>Listening && (Get<string>("voiceLabel")??"").StartsWith("Hazır ("),3000));
+        Check("warm mode keeps the bar hidden",IsCompact);
+        Pause(60);
+        Click(Mic.Window);
+        Check("X cancels and releases capture",!Listening && Until(()=>SilentCapture.Live==0,3000) && IsCompact);
+        Pause(700);
+        Check("cancel does not restart the microphone",!Listening && SilentCapture.Starts==1);
+
+        Click(Mic.Window);Click(Mic.Window);
+        Check("double tap starts at once",Listening && Until(()=>Get<string>("voiceLabel")=="Dinliyorum…" && SilentCapture.Sink!=null,3000));
+        Check("status caption is visible",IsCompact && Get<Sprite>("caption").Visible);
+        Pause(60);
+        Tone(false,12);Tone(true,20);Tone(false,40);
+        Check("dictation lands in the draft",Until(()=>Input.Text=="GitHub'a push et" && !Listening,5000));
+        Check("draft stays compact and unsent",IsCompact && !Get<bool>("sending"));
+        Check("draft is announced",Text.Window.AccessibleName=="Taslağı gözden geçir" && Get<Sprite>("caption").Visible);
+        Pause(60);
+        Console.WriteLine("     cursor over microphone {0}, hover {1}",Mic.Window.Bounds.Contains(Cursor.Position),
+            typeof(Orb).GetField("hot",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(Mic));
+
+        // CRT transition, forward, reversed and settled.
+        Click(Text.Window);
+        Check("transition hides buttons and bar",Moving && !Mic.Window.Visible && !Text.Window.Visible && dock.Opacity==0);
+        Check("typing is directed to the editor during opening",Input.Focused);
+        SendMessage(Input.Handle,0x102,(IntPtr)'!',IntPtr.Zero);
+        Check("opening keystroke retained",Input.Text.EndsWith("!"));
+        Input.Text=Input.Text.TrimEnd('!');
+        var tube=Get<Sprite>("tube");
+        double last=-1;int frames=0;bool ordered=true;
+        var clock=Stopwatch.StartNew();
+        while(Moving && clock.ElapsedMilliseconds<3000)
+        {
+            Application.DoEvents();
+            double p=Get<double>("phase");
+            if(!Moving || p==last) { Thread.Sleep(1);continue; }
+            ordered&=p>last;last=p;frames++;
+        }
+        Check("opening runs forward ("+frames+" frames, "+clock.ElapsedMilliseconds+" ms)",ordered && frames>8 && IsOpen);
+        Check("transition window is gone",tube.IsDisposed && Get<Bitmap>("canvas")==null);
+        Pause(80);
+        Check("bar has its normal width",dock.Width==Math.Max(270,(int)(266*Get<float>("dpi"))));
+        Check("only one text field and no other text window",dock.Controls.OfType<TextBox>().Count()==1 &&
+            Application.OpenForms.Cast<Form>().Where(f=>f!=dock).All(f=>!f.Controls.OfType<TextBoxBase>().Any()));
+        Check("bar has keyboard focus",Input.Focused);
+
+        Key(Input,Keys.Escape);
+        Check("Escape starts closing",Moving && !dock.Visible);
+        Until(()=>Get<double>("phase")<330,2000);
+        Pause(20);
+        if(Moving) { Thread.Sleep(320);double at=Get<double>("phase");Click(Get<Sprite>("tube"));Check("click reverses in place",Get<bool>("open") && Math.Abs(Get<double>("phase")-at)<60); }
+        Check("reversed transition ends open",Until(()=>IsOpen,3000));
+        Key(Input,Keys.Escape);
+        Check("Escape returns to compact",Until(()=>IsCompact,3000));
+        Check("draft survives closing",Input.Text=="GitHub'a push et");
+        Click(Text.Window);Click(Get<Sprite>("tube"));
+        Check("double click on T still opens",Until(()=>IsOpen,3000));
+
+        // Send safeguards. The launcher path does not exist, so nothing can leave this process.
+        Shut();Open();
+        Check("review time starts after opening",Get<Stopwatch>("protect").ElapsedMilliseconds<200);
+        Key(Input,Keys.Enter);
+        Check("early Enter is held for review",!Get<bool>("sending") && Input.Text.Length>0 && Get<string>("notice")=="Yeni metni gözden geçir");
+        Pause(800);Key(Input,Keys.Enter);
+        Check("failed send restores the draft",Until(()=>!Get<bool>("sending") && Input.Text=="GitHub'a push et" && !string.IsNullOrEmpty(Get<string>("notice")),4000));
+        Shut();
+
+        // T keeps a running session, X ends it from either view.
+        Click(Mic.Window);Click(Mic.Window);
+        Until(()=>Get<string>("voiceLabel")=="Dinliyorum…",3000);
+        Open();Pause(60);
+        Check("microphone continues in the bar",Listening && Get<Button>("mic").Text==Style.CrossGlyph);
+        Click(Get<Button>("mic"));
+        Check("X in the bar stops it",!Listening && Until(()=>SilentCapture.Live==0,3000));
+        Input.Clear();
+
+        Click(Get<Button>("mic"));Click(Get<Button>("mic"));
+        Check("starting dictation from the bar collapses it",Until(()=>Listening && IsCompact,3000));
+        Open();Key(Input,Keys.Escape);
+        Check("Escape cancels the microphone and closes the bar",Until(()=>!Listening && IsCompact && SilentCapture.Live==0,3000));
+        Open();
+
+        // Hide, move and edges.
+        var hide=typeof(Dock).GetMethod("SetHidden",BindingFlags.NonPublic|BindingFlags.Instance);
+        var move=typeof(Dock).GetMethod("Reposition",BindingFlags.NonPublic|BindingFlags.Instance);
+        Click(Get<Button>("type"));
+        hide.Invoke(dock,new object[]{true});
+        Check("hide during a transition leaves nothing on screen",!Moving && Application.OpenForms.Cast<Form>().All(f=>!f.Visible));
+        hide.Invoke(dock,new object[]{false});
+        Check("show returns to the requested view",IsCompact);
+        var area=Screen.PrimaryScreen.WorkingArea;
+        var home=dock.Location;
+        foreach(var p in new[]{new Point(-5000,-5000),new Point(area.Right+4000,area.Bottom+4000),new Point(area.Left,area.Bottom)})
+        {
+            move.Invoke(dock,new object[]{p});
+            Get<System.Windows.Forms.Timer>("fade").Stop();
+            typeof(Dock).GetMethod("Badge",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(dock,new object[]{"Uzun bir durum bilgisi ekranın kenarında da okunabilir kalmalı"});
+            Rectangle screen=Screen.FromControl(dock).WorkingArea;
+            Check("everything stays on screen at "+dock.Location,screen.Contains(Mic.Window.Bounds) && screen.Contains(Text.Window.Bounds) &&
+                screen.Contains(Get<Sprite>("caption").Bounds) && !Get<Sprite>("caption").Bounds.IntersectsWith(Mic.Window.Bounds) &&
+                !Get<Sprite>("caption").Bounds.IntersectsWith(Text.Window.Bounds));
+        }
+        move.Invoke(dock,new object[]{home});Pause(60);
+
+        var rest=Get<ContextMenuStrip>("menu").Items.OfType<ToolStripMenuItem>().Single(i=>i.Text=="Dinlen");
+        Check("rest menu is Otur, Düşün, Uyu",rest.DropDownItems.Cast<ToolStripItem>().Select(i=>i.Text).SequenceEqual(new[]{"Otur","Düşün","Uyu"}));
+        Check("buttons share the character menu",Mic.Window.ContextMenuStrip==Get<ContextMenuStrip>("menu") && Text.Window.ContextMenuStrip==Mic.Window.ContextMenuStrip);
+
+        // Leaks and idle cost.
+        using(var me=Process.GetCurrentProcess())
+        {
+            Action round=()=> { Click(Text.Window);Until(()=>IsOpen,3000);Click(Get<Button>("type"));Until(()=>IsCompact,3000); };
+            round();round();
+            int gdi=GetGuiResources(me.Handle,0),user=GetGuiResources(me.Handle,1);
+            for(int i=0;i<12;i++) round();
+            int gdi2=GetGuiResources(me.Handle,0),user2=GetGuiResources(me.Handle,1);
+            Check("12 round trips keep GDI "+gdi+" -> "+gdi2+", USER "+user+" -> "+user2,gdi2<=gdi+3 && user2<=user+3);
+            Check("captions expire",Until(()=>!Get<System.Windows.Forms.Timer>("fade").Enabled && !Get<Sprite>("caption").Visible,8000));
+            Check("no HUD timer runs at rest",!Moving && !Get<System.Windows.Forms.Timer>("taps").Enabled);
+            me.Refresh();var cpu=me.TotalProcessorTime;
+            var span=Stopwatch.StartNew();
+            while(span.ElapsedMilliseconds<4000) { Application.DoEvents();Thread.Sleep(50); }
+            me.Refresh();
+            Console.WriteLine("     idle CPU over 4 s: {0:0} ms",(me.TotalProcessorTime-cpu).TotalMilliseconds);
+        }
+    }
+
+    // Run window tests on an unshown desktop, without switching the user's desktop.
+    static int Main()
+    {
+        IntPtr desk=CreateDesktop("ChibiTests"+Guid.NewGuid().ToString("N"),IntPtr.Zero,IntPtr.Zero,0,0x00cf,IntPtr.Zero);
+        if(desk==IntPtr.Zero) return 3;
+        int result=4;
+        try
+        {
+            var thread=new Thread(new ThreadStart(delegate {
+                if(SetThreadDesktop(desk)) result=Run();
+                else Console.WriteLine("Desktop initialization failed "+Marshal.GetLastWin32Error());
+            }));
+            thread.Start(); thread.Join();
+        }
+        finally { CloseDesktop(desk); }
+        return result;
+    }
+
+    static int Run()
+    {
+        Console.OutputEncoding=System.Text.Encoding.UTF8;
+        bool first;
+        using(var gate=new Mutex(true,@"Local\ChibiAssistant.Desktop",out first))
+        {
+            if(!first) { Console.WriteLine("SKIPPED: desktop already in use");return 2; }
+            SetProcessDPIAware();
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            string folder=Path.Combine(Path.GetTempPath(),"chibi-hud-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            string destination=Path.Combine(folder,"destination.txt");
+            File.WriteAllLines(destination,new[]{"offline-test","Deneme"});
+            using(var watchdog=new System.Threading.Timer(o=>{Console.WriteLine("FAILED: timed out");Environment.Exit(9);},null,120000,-1))
+            try
+            {
+                var timing=VoiceTimingOptions.Default;
+                timing.EndSilenceMs=400;
+                var session=new VoiceSession(null,()=>new SilentCapture(),(pcm,text,stop)=>"GitHub'a push et",()=>new Deaf(),timing);
+                dock=new Dock(session,new T3Bridge(Path.Combine(folder,"missing.cmd")),destination);
+                var start=new System.Windows.Forms.Timer {Interval=50};
+                start.Tick+=delegate {
+                    start.Dispose();
+                    try { Body(); } catch(Exception ex) { failure=ex; }
+                    dock.Close();
+                };
+                start.Start();
+                Application.Run(dock);
+                if(failure==null)
+                {
+                    Check("closing from compact disposes every window",dock.IsDisposed && Application.OpenForms.Count==0 && Mic.Window.IsDisposed);
+                    Check("microphone is released",SilentCapture.Live==0);
+                }
+            }
+            catch(Exception ex) { failure=failure ?? ex; }
+            finally { Directory.Delete(folder,true); }
+        }
+        if(failure!=null) { Console.WriteLine(failure);return 1; }
+        Console.WriteLine("ALL PASSED, "+checks+" checks");
+        return 0;
+    }
+}

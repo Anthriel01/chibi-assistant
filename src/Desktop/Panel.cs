@@ -10,7 +10,9 @@ namespace Chibi
     internal static class Style
     {
         public static readonly Color Ink=Color.FromArgb(41,36,40), Cream=Color.FromArgb(255,248,231),
-            Clay=Color.FromArgb(238,104,69), Quiet=Color.FromArgb(202,191,186), Slate=Color.FromArgb(63,55,59);
+            Clay=Color.FromArgb(238,104,69), Quiet=Color.FromArgb(202,191,186), Slate=Color.FromArgb(63,55,59),
+            Edge=Color.FromArgb(124,106,104);
+        public const string MicGlyph="\uE720", CrossGlyph="\uE711";
         public static Button Button(Control form,string text,int x,int y,int w,int h,EventHandler click)
         {
             var b=new QuietButton {Text=text,Bounds=new Rectangle(x,y,w,h),FlatStyle=FlatStyle.Flat,
@@ -42,7 +44,7 @@ namespace Chibi
             using(var g=Graphics.FromImage(b))
             using(var path=new GraphicsPath())
             using(var fill=new SolidBrush(Ink))
-            using(var edge=new Pen(Color.FromArgb(124,106,104),1.25f))
+            using(var edge=new Pen(Edge,1.25f))
             {
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 int d=height-4;

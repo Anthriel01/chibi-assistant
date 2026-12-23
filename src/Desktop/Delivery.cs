@@ -11,11 +11,12 @@ namespace Chibi
     {
         [DllImport("user32.dll", EntryPoint="SendMessageW",CharSet=CharSet.Unicode)]
         static extern IntPtr Cue(IntPtr hwnd, int msg,IntPtr w,string text);
-        readonly T3Bridge bridge=new T3Bridge();
+        readonly T3Bridge bridge;
         readonly ToolStripMenuItem targets=new ToolStripMenuItem("T3 sohbeti");
         readonly CancellationTokenSource lifetime=new CancellationTokenSource();
         readonly Stopwatch protect=new Stopwatch();
-        readonly string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        readonly string settings;
+        static readonly string DefaultSettings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ChibiAssistant","destination.txt");
         string target,title;
         bool sending,listing,uncertain;
@@ -87,7 +88,7 @@ namespace Chibi
 
         async void Submit()
         {
-            if(sending || string.IsNullOrWhiteSpace(input.Text)) return;
+            if(!open || beam.Enabled || !barReady || sending || string.IsNullOrWhiteSpace(input.Text)) return;
             if(protect.IsRunning && protect.ElapsedMilliseconds<750) {Badge("Yeni metni gözden geçir");return;}
             if(uncertain)
             {

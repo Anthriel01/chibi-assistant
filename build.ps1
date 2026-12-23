@@ -19,7 +19,7 @@ try {
         & .\scripts\setup-dictation.ps1
     }
     if($Test){
-        foreach($suite in @('BridgeTests','DictationTests','StageTests','AtlasTests')){
+        foreach($suite in @('BridgeTests','DictationTests','StageTests','AtlasTests','HudTests')){
             & $csc @options "/main:$(if ($suite -eq 'BridgeTests'){'Chibi.'})$suite" "/out:build\$suite.exe" @files "tests\$suite.cs"
             if($LASTEXITCODE){throw "$suite build failed"}
             & ".\build\$suite.exe"
