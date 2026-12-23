@@ -17,12 +17,15 @@ Ses dosyalarını indirmeden başlamak için yalnızca `-Run` kullan. Sonraki a�
 ## Kullanım
 
 1. Mavi'ye sağ tıkla ve **T3 sohbeti** menüsünden hedefi seç. Gerekirse **Proje klasörü ekle…** ile projenin sohbetlerini listele. Hedef yerel olarak kaydedilir. Ek klasörler oturum boyunca hatırlanır.
-2. Çubuğa yaz veya mikrofonu kullan. **Tek tık** sıcak modu açar. “Mavi” diye seslenip konuş. **Çift tık** hemen bir kez dinler. **X** mikrofonu kapatır.
-3. Taslağı kontrol et. **Enter** veya gönder simgesi metni arka planda iletir. Yeni dikte geldiğinde gönderim 750 ms bekler. Teslim belirsizse yeniden göndermeden önce T3 sohbetini kontrol et.
+2. İki yuvarlak düğmeden **_T_** yazı çubuğunu tüplü televizyon geçişiyle açar. Tekrar **_T_** ile taslağı koruyarak küçült.
+3. Mikrofona **tek tık** sıcak modu açar. “Mavi” diye seslenip konuş. **Çift tık** bir kez dinler. **X** mikrofonu kapatır. Yazı çubuğu dinlerken kapalı kalır. Taslak hazır olunca T üzerinde küçük bir nokta belirir.
+4. Taslağı **_T_** ile kontrol et. **Enter** veya gönder simgesi metni arka planda iletir. Çubuk açıldığında ve yeni dikte geldiğinde gönderim 750 ms bekler. **Esc** açık çubuğu ve etkin mikrofonu kapatır. Teslim belirsizse yeniden göndermeden önce T3 sohbetini kontrol et.
 
 **Dikte dili** menüsünde Türkçe ve teknik terimler, otomatik dil seçimi ve İngilizce bulunur. Uyandırma sözcüğü her modda Mavi'dir. Ses yerelde işlenir. Whisper kullanılamazsa Türkçe Vosk metni çubukta görünür. Mikrofon başlangıçta kapalıdır.
 
-Mavi'yi sürükleyerek taşı, tıklayarak tepki verdir veya **Sahne oynat** menüsünden bir sahne seç. İlk özel sahne 3–5 dakika etkileşimsiz kaldıktan sonra başlar. Otomatik sahneler arasında 6–11 dakika bekler. Bu sırada oturabilir, düşünebilir veya uyuyabilir.
+Mavi'yi sürükleyerek taşı. Her tıklama tek bir tepki başlatır. Bağlantılı sahneleri beklemeden görmek için sağ tıkla ve **Sahne oynat** menüsünü aç. **Dante ile düello** dört görsel tarz arasında döner. **Dante ile pizza molası** ayrı bir sahnedir.
+
+İlk otomatik sahne 6–9 dakika etkileşimsiz kaldıktan sonra başlar. Sonrakiler arasında 12–18 dakika bekler. Mavi bu sırada oturur, düşünür veya uyur. Dinlenme pozu 3–5 dakikada bir değişir. Dinlenirken göz kırpma zamanlayıcısı çalışmaz.
 
 ## Kendi karakterin
 
@@ -37,7 +40,22 @@ Pozlar için portreyi kaldır ve 4 × 4 eşit hücreli bir `hero.png` hazırla. 
 | 3 | Otur, düşün, uyu, esne | Dön, büyü yap, büyücü, prens |
 | 4 | Koş, uzun adım, yürü, soluklan | Bozulma, kırmızı, piksel, tekme |
 
-Örnekler `assets/Mavi` ve `assets/Poyraz` altında. Eklemli hareketler Mavi'nin belirli pozlarına göre ayarlandı. Özel paketler kendi pozlarını kullanır. [Konuk üretim rehberindeki](docs/NANO-BANANA.md) 4 × 2 görseller ayrı bir çalışma için hazırlanıyor. Şu an karakter menüsü bu biçimi doğrudan açmıyor.
+Örnekler `assets/Mavi` ve `assets/Poyraz` altında. Eklemli hareketler Mavi'nin belirli pozlarına göre ayarlandı. Özel paketler kendi pozlarını kullanır.
+
+### Konuk paketleri
+
+[Konuk rehberindeki](docs/NANO-BANANA.md) 4 × 2 biçimi sekiz hareket karesi içerir. Aşağıdaki örnek, mevcut tavşanın yerini alır. Girdiyi önce saydam bir PNG olarak hazırla. `-Replace` hedef dosyanın üzerine yazar.
+
+```powershell
+.\scripts\import-guest.ps1 -Source .\ref\originals\rabbit.png -Name rabbit -Replace
+.\build.ps1 -Test -Run
+```
+
+Desteklenen adlar `dragon`, `rabbit`, `cat`, `raven`, `fox` ve `pizza`. İçe aktarılan dosya paylaşılan `assets/` klasörüne yazılır. Özel bir yerel karakterin işaret hareketleri yalnızca o karakterin uyumlu eklem kaynağı bulunduğunda oynatılır. Diğer kurulumlarda büyüleri tavşan yapar.
+
+### Taşınabilir paket
+
+Derlemeden sonra `.\scripts\package.ps1` ile `dist/` altında bir Windows x64 arşivi oluştur. Paket yalnızca uygulama, paketlenmiş karakterler, kurulum komut dosyaları ve başlangıç yönergesini içerir. Ses modelleri ilk kurulumda ayrıca indirilir. Kişisel referanslar ve sohbet seçimi pakete girmez.
 
 ## Kaynak kullanımı ve gizlilik
 
