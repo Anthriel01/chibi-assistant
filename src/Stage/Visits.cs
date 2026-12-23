@@ -48,40 +48,52 @@ namespace Chibi
 
         bool Hop(double t)
         {
-            double s=Side,p=(t-1.73)/.92;
-            int pose=t<.48 ? 0 : t<.88 ? 1 : t<1.39 ? 2 : p<0 ? 3 : p<.31 ? 4 : p<.81 ? 5 : p<1.17 ? 6 : 7;
-            Guest(At(Cel.Hare,pose),s*Mix(.93,.73,Ease(p)),.58*Arc(p),.56,s<0);
-            double copy=(t-3.13)/1.03;
-            Hero(t<.9 ? Cel.Think : t<1.58 ? Cel.Wave : t<2.75 ? Cel.Startle :
-                copy<0 ? Cel.Crouch : copy<1 ? Cel.Jump : t<4.43 ? Cel.Crouch : Cel.Laugh,
-                -s*Backstep(.12)*Ease(p)*(1-Ease((t-4.41)/1.1)),.72*Arc(copy),s<0);
-            return t<5.7;
+            double s=Side,p=(t-1.73)/.65,u=(t-4.85)/.94;
+            bool leaving=u>0;
+            double hop=2*u-Math.Floor(2*u);
+            int pose=leaving ? (hop<.25 ? 4 : hop<.75 ? 5 : 6) : t<.48 ? 0 : t<.88 ? 1 : t<1.39 ? 2 : p<0 ? 3 :
+                p<.31 ? 4 : p<.81 ? 5 : p<1 ? 6 : p<1.18 ? 3 : 7;
+            Guest(At(Cel.Hare,pose),s*(Mix(.93,.73,Ease(p))+1.6*Unit(u)),leaving ? .26*Arc(hop) : .58*Arc(p),
+                .56*(Rest==Cel.Stand ? Enter(t) : 1)*Leave(u),(s<0)!=leaving);
+            if(t>=5.65) { Settle();return t<5.85; }
+            double copy=(t-3.13)/.7;
+            Hero(t<.9 ? Cel.Think : t<1.8 ? Cel.Wave : t<2.75 ? Cel.Startle :
+                copy<0 ? Cel.Crouch : copy<1 ? Cel.Jump : t<4.05 ? Cel.Crouch : t<4.9 ? Cel.Laugh : Cel.Wave,
+                -s*Backstep(.12)*Ease(p)*(1-Ease(copy)),
+                .72*Arc(copy)+(t>=4.05 && t<4.9 ? .04*Math.Abs(Math.Sin(16*t)) : 0),s<0);
+            return true;
         }
 
         bool ClockBird(double t)
         {
-            double s=Side,u=Unit((t-1.64)/3.16);
+            double s=Side,u=Unit((t-1.64)/3.16),away=(t-5.5)/.95;
+            bool leaving=away>0;
             double rise=Ease(u*4)*(1-Ease((u-.75)*4));
-            int pose=t<.47 ? 0 : t<1.25 ? 1 : t<1.64 ? 2 : t<1.94 ? 3 :
-                u<.94 ? 4+(int)(t*10)%3 : t<5.24 ? 7 : 0;
-            Guest(At(Cel.Raven,pose),s*(.93-.96*Math.Sin(Math.PI*u)),
-                rise*(1.15+.1*Math.Sin(5*t)),.59,(s<0)!=(u>.5 && u<.98));
-            Hero(t<.85 ? Cel.Think : t<1.95 ? Cel.Wave : u<.76 ? Cel.Crouch : t<4.82 ? Cel.Startle : Cel.Cheer,
-                0,0,s<0);
-            return t<6.2;
+            int pose=leaving ? 4+(int)(t*10)%3 : t<.47 ? 0 : t<1.25 ? 1 : t<1.64 ? 2 : t<1.94 ? 3 :
+                u<.94 ? 4+(int)(t*10)%3 : t<4.96 ? 7 : 0;
+            Guest(At(Cel.Raven,pose),s*(.93-.96*Math.Sin(Math.PI*u)+1.6*Dash(away)),
+                rise*(1.15+.1*Math.Sin(5*t))+1.1*Ease(away),.59*(Rest==Cel.Stand ? Enter(t) : 1)*Leave(away),
+                (s<0)!=(leaving || u>.5 && u<.92));
+            if(t>=6.3) { Settle();return t<6.5; }
+            Hero(t<.85 ? Cel.Think : t<1.95 ? Cel.Wave : u<.76 ? Cel.Crouch : t<4.82 ? Cel.Startle :
+                t<5.55 ? Cel.Cheer : Cel.Wave,0,0,s<0);
+            return true;
         }
 
         bool Mail(double t)
         {
-            double s=Side;
-            int pose=t<1.28 ? (Beat(t,10) ? 0 : 1) : t<1.73 ? 2 : t<2.31 ? 3 :
+            double s=Side,u=(t-5.85)/.85;
+            bool leaving=u>0;
+            int pose=leaving || t<1.28 ? (Beat(t,10) ? 0 : 1) : t<1.73 ? 2 : t<2.31 ? 3 :
                 t<3 ? 4 : t<4.39 ? 5 : t<5.14 ? 6 : 7;
             double stop=Ease(t/1.54);
-            Guest(At(Cel.Fox,pose),s*(Mix(2.65,.95,stop)-.13*Arc((t-1.24)/.51)),
-                t<1.28 ? .078*Math.Abs(Math.Sin(15.7*t)) : 0,.85,s<0);
-            Hero(t<1.27 ? Waking(t,1.27) : t<1.86 ? Cel.Startle : t<3.18 ? Cel.Think :
-                t<4.43 ? Cel.Blush : t<5.13 ? Cel.Kiss : Cel.Wave,.1*s*Arc((t-3)/1.52),0,s<0);
-            return t<6.35;
+            Guest(At(Cel.Fox,pose),s*(Mix(2.65,.95,stop)-.13*Arc((t-1.24)/.51)+1.8*Dash(u)),
+                leaving || t<1.28 ? .078*Math.Abs(Math.Sin(15.7*t)) : 0,.85*Enter(t)*Leave(u),(s<0)!=leaving);
+            if(t>=6.55) { Settle();return t<6.75; }
+            // Stay on both feet between the surprise and the letter instead of sitting down again.
+            Hero(t<1.27 ? Waking(t,1.27) : t<1.86 ? Cel.Startle : t<3.18 ? Cel.Stand :
+                t<4.43 ? Cel.Blush : t<5.13 ? Cel.Kiss : Cel.Wave,.1*s*Arc((t-3.18)/1.25),0,s<0);
+            return true;
         }
     }
 }
