@@ -148,7 +148,7 @@ namespace Chibi
         internal static bool UsesWakeIntro(Scene which,bool interrupted)
         {
             return !interrupted && (which==Scene.Dragon || which==Scene.Courier ||
-                which==Scene.Arcade || which==Scene.Kitten);
+                which==Scene.Arcade || which==Scene.Kitten || which==Scene.Rabbit || which==Scene.Raven);
         }
 
         public void Load(string folder)
@@ -343,6 +343,7 @@ namespace Chibi
             if(rig && puppet==null) puppet=new Puppet(art);
             bool changedLayer=!actors[index].Visible;
             int px=Home.X+(int)(Height*x),py=Home.Y-(int)(Height*up),scale=(int)(Height*size);
+            if(index==1 && cel>=Cel.Aard && cel<=Cel.Axii && actors[index].Cast(cel,t,px,py,scale,flip)) return;
             if(rig) actors[index].Pose(puppet,cel,t,px,py,scale,flip);
             else actors[index].Place(art[cel],px,py,scale,flip,cel==Cel.Ball,cel==Cel.Ball ? t*330 : 0);
             if(changedLayer && index>0 && scenes.Current==Scene.Doors && Star.Visible) Star.BringToFront();

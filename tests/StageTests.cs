@@ -250,6 +250,48 @@ class StageTests
         }
     }
 
+    static void VerifyGuestPoses()
+    {
+        foreach(var pair in new Dictionary<Scene,Cel> {
+            {Scene.Dragon,Cel.Drake},{Scene.Kitten,Cel.Kit},{Scene.Rabbit,Cel.Hare},
+            {Scene.Raven,Cel.Raven},{Scene.Pizza,Cel.Pizza},{Scene.Mail,Cel.Fox}})
+        {
+            int mask=0;
+            var play=new Scenes(delegate(int actor,Cel cel,double x,double y,double size,bool flip){
+                if(actor!=1) return;
+                int n=cel-pair.Value;
+                Check(n>=0 && n<8,"Wrong guest in "+pair.Key);
+                mask|=1<<n;
+            });
+            play.Current=pair.Key; play.Left=10;play.Right=2;play.Rest=Cel.Sleep;
+            for(int f=0;f<900 && play.Play(f/30.0);f++) {}
+            Check(mask==255,"Missing poses in "+pair.Key+" mask "+mask);
+        }
+        using(var rig=VisitorRig.Load())
+        {
+            if(rig==null) return;
+            using(var frame=new Bitmap(178,190))
+            using(var g=Graphics.FromImage(frame))
+            {
+                var poses=new HashSet<int>();
+                for(var sign=Cel.Aard;sign<=Cel.Axii;sign++)
+                {
+                    for(int i=0;i<62;i++)
+                    {
+                        rig.Draw(g,frame.Size,sign,i*.1,i%2==1);
+                        Check(frame.GetPixel(0,0).A==0 && frame.GetPixel(177,189).A==0,"Visible guest backdrop");
+                        if(i!=22) continue;
+                        int signature=0;
+                        for(int y=0;y<190;y+=4)
+                        for(int x=0;x<178;x+=4)
+                            signature=unchecked(signature*31+frame.GetPixel(x,y).A);
+                        Check(signature!=0 && poses.Add(signature),"Missing or duplicate sign gesture");
+                    }
+                }
+            }
+        }
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -308,6 +350,7 @@ class StageTests
         }
         using(var alt=new Art(Path.Combine(Art.Root,"Poyraz"))) {alt.Validate();if(alt[Cel.Guard]==null) throw new Exception();}
         VerifyClickReactions();
+        VerifyGuestPoses();
         VerifyDoorMazeLayout();
         VerifyTheatreHeadless();
         Console.WriteLine("{0} scenes x 4 rest poses x 3 positions, {1} valid actor samples + headless idle/timing/click/doors checks passed",allScenes.Length,samples);

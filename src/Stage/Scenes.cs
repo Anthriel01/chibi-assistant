@@ -5,7 +5,8 @@ namespace Chibi
     internal enum Scene
     {
         Wave, Giggle, Bounce, Tickle, Kiss, Sulk, Shy, Okay, Ball, Kitten, Error,
-        Dragon, Doors, Wardrobe, Courier, Duel, Arcade, Clockwork, Aard, Igni, Quen, Yrden, Axii
+        Dragon, Doors, Wardrobe, Courier, Duel, Arcade, Clockwork, Aard, Igni, Quen, Yrden, Axii,
+        Pizza, Rabbit, Raven, Mail
     }
 
     internal delegate void Draw(int actor, Cel cel, double x, double up, double size, bool flip);
@@ -16,7 +17,8 @@ namespace Chibi
         public static readonly string[] Names = { "Selam", "Kahkaha", "Zıpla", "Gıdıkla", "Öpücük",
             "Küs", "Utan", "Tamam!", "Top sektir", "Kedi misafiri", "Sistem hatası", "Ejderha nöbeti", "Kapı labirenti",
             "Sihirli gardırop", "Neon çiçek", "Dante ile düello", "Piksel kaçağı", "Saatçi ile düello",
-            "Aard · Rüzgâr", "Igni · Şeker molası", "Quen · Savunma", "Yrden · Tuzak", "Axii · Uyku" };
+            "Aard · Rüzgâr", "Igni · Şeker molası", "Quen · Savunma", "Yrden · Tuzak", "Axii · Uyku",
+            "Dante ile pizza molası", "Tarçın · Zıplama dersi", "Çark · Kurmalı kuzgun", "Kum tilkisi · Mektup" };
         readonly Draw show;
         public double Left, Right;
         public int Style;
@@ -30,7 +32,7 @@ namespace Chibi
         static double Mix(double a,double b,double t) { return a+(b-a)*Unit(t); }
         static bool Beat(double t,double speed) { return ((int)(t*speed)&1)==0; }
         static Cel Run(double t) { return Beat(t,9) ? Cel.Run : Cel.Stride; }
-        double Side { get { return Right>=2 ? 1 : -1; } }
+        double Side { get { return Right>=Left ? 1 : -1; } }
         void Hero(Cel cel,double x=0,double y=0,bool flip=false,double size=1)
         {
             double factor=cel==Cel.Sleep ? .91 : cel==Cel.Sit || cel==Cel.Think || cel==Cel.Yawn ? .86 :
@@ -49,8 +51,10 @@ namespace Chibi
                 if (t<delay)
                 {
                     double s=Side;
-                    if (Current==Scene.Dragon) Guest(t<.9 ? Cel.Dragon : Cel.Sniff, Mix(2.2,1.03,Ease(t/.85)),0,.81);
-                    else if(Current==Scene.Kitten) Guest(Cel.Cat,.7*s,0,.55,s<0);
+                    if (Current==Scene.Dragon) Guest(At(Cel.Drake,t<.9 ? 0 : 1),s*Mix(2.2,1.03,Ease(t/.85)),0,.81,s<0);
+                    else if(Current==Scene.Kitten) Guest(Cel.Kit,.76*s,0,.55,s<0);
+                    else if(Current==Scene.Rabbit) Guest(At(Cel.Hare,t<.7 ? 0 : 1),s*.93,0,.56,s<0);
+                    else if(Current==Scene.Raven) Guest(At(Cel.Raven,t<.8 ? 0 : 1),s*.93,0,.59,s<0);
                     else if(Current==Scene.Courier) Guest(Cel.Courier,1.05*s,0,1,s<0);
                     else if(Current==Scene.Arcade) Guest(Cel.Ghost,.65*s,.65+.12*Math.Sin(t*6),.36,s<0);
                     Hero(t<delay*.62 ? Rest : t<delay*.86 ? (Rest==Cel.Sleep ? Cel.Yawn : Cel.Blink) : Cel.Startle);
@@ -65,7 +69,12 @@ namespace Chibi
                 case Scene.Wardrobe: return Mirror(t);
                 case Scene.Kitten: return Kitten(t);
                 case Scene.Ball: return Ball(t);
-                case Scene.Duel: case Scene.Clockwork: return Spar(t);
+                case Scene.Duel: return Duel(t);
+                case Scene.Clockwork: return Spar(t);
+                case Scene.Pizza: return Pizza(t);
+                case Scene.Rabbit: return Hop(t);
+                case Scene.Raven: return ClockBird(t);
+                case Scene.Mail: return Mail(t);
                 case Scene.Courier: return Visit(t);
                 case Scene.Arcade: case Scene.Error: return Crash(t);
                 default: return Current>=Scene.Aard && Current<=Scene.Axii ? Signs(t) : React(t);
@@ -106,27 +115,36 @@ namespace Chibi
 
         bool Chase(double t)
         {
-            double edge=-Left-1.4;
-            double end=2.1+Math.Max(1.35,-edge/5.4);
+            double s=Side;
+            // Let the dragon enter from the roomy side. If the near edge is close,
+            // the pair turn around after the scare and race across the long side.
+            bool turn=(s>0 ? Left : Right)<2.5;
+            double direction=turn ? s : -s;
+            double edge=(direction<0 ? Left : Right)+1.4;
+            double end=2.1+Math.Max(1.6,edge/5.4);
             if(t<2.1)
             {
-                Guest(t<.9 ? Cel.Sniff : Cel.Dragon,Rest==Cel.Stand ? Mix(2,1.03,Ease(t)) : 1.03,0,.83);
-                Hero(t<.85 ? Cel.Think : t<1.75 ? Cel.Startle : Cel.Crouch,0,.2*Arc((t-.85)/.45));
+                double pass=turn ? Ease((t-1.1)/1.0) : 0;
+                double start=Rest==Cel.Stand ? Mix(2,1.03,Ease(t)) : 1.03;
+                Guest(At(Cel.Drake,t<.9 ? 1 : t<1.64 ? 2 : 3),s*Mix(start,-.72,pass),0,.83,(s<0)!=(pass>.5));
+                Hero(t<.85 ? Cel.Think : t<1.28 ? Cel.Startle : turn && t<2.04 ? Cel.Jump : Cel.Crouch,
+                    .31*s*pass,turn ? 1.02*Arc((t-1.16)/.91) : .2*Arc((t-.85)/.45),direction>0);
             }
             else if(t<end+.55)
             {
-                double x=Mix(0,edge,(t-2.1)/(end-2.1));
-                if(t<end) Hero(Run(t),x,.095*Math.Abs(Math.Sin(14*t)));
-                Guest(Beat(t,7) ? Cel.Fly : Cel.Gallop,
-                    Mix(1.03,edge,(t-2.36)/(end-1.88)),.075*Math.Abs(Math.Sin(12*t)),.93);
+                double x=Mix(turn ? .31 : 0,edge,(t-2.1)/(end-2.1));
+                if(t<end) Hero(Run(t),direction*x,.095*Math.Abs(Math.Sin(14*t)),direction>0);
+                Guest(At(Cel.Drake,4+(int)((t-2.1)*11)%4),direction*Mix(turn ? -.72 : -1.03,edge,
+                    (t-2.34)/(end-1.79)),.075*Math.Abs(Math.Sin(12*t)),.93,direction>0);
             }
             else
             {
                 double back=t-end-1.0;
-                double duration=Math.Max(2.2,(Right+.7)/2.5);
+                double entry=(direction<0 ? Right : Left)+.7;
+                double duration=Math.Max(2.2,entry/2.5);
                 if(back<0) return true;
                 if(back<duration) Hero(Beat(back,3.4) ? Cel.Walk : Cel.Pant,
-                    Mix(Right+.7,0,back/duration),.045*Math.Abs(Math.Sin(5.35*back)));
+                    -direction*Mix(entry,0,back/duration),.045*Math.Abs(Math.Sin(5.35*back)),direction>0);
                 else { Hero(Cel.Pant,0,.027*Math.Abs(Math.Sin(4*back))); return back<duration+2.3; }
             }
             return true;
@@ -184,7 +202,8 @@ namespace Chibi
             double s=Side;
             double x=Rest==Cel.Stand ? Mix(1.85,.76,Ease(t/1.2)) : .76;
             if(t>1.65) x=Mix(.76,.52,Ease((t-1.65)/.76));
-            Guest(t<1 ? Cel.Cat : t<1.65 ? Cel.Stalk : t<2.42 ? Cel.Leap : Cel.Cat,
+            int pose=t<.52 ? 0 : t<1 ? 1 : t<1.39 ? 2 : t<1.65 ? 3 : t<1.86 ? 4 : t<2.26 ? 5 : t<2.61 ? 6 : 7;
+            Guest(At(Cel.Kit,pose),
                 s*x,.69*Arc((t-1.65)/.76),.52,s<0);
             Hero(t<1.65 ? Cel.Crouch : t<2.42 ? Cel.Startle : t<3.85 ? Cel.Laugh : Cel.Sit,
                 -.25*s*Ease((t-1.65)/.76),t>=2.42 && t<3.85 ? .06*Math.Abs(Math.Sin(16*t)) : 0);
@@ -204,13 +223,10 @@ namespace Chibi
         bool Spar(double t)
         {
             double s=Side;
-            bool dante=Current==Scene.Duel;
             int phase=(int)(t/.69);
             double f=Arc(t/.69-phase);
             bool attack=phase==2 || phase==4, counter=phase==3 || phase==5;
-            int pose=phase==0 ? 0 : phase>=6 ? 3 : attack ? 2 : 1;
-            Cel guest=dante ? (Cel)((int)Cel.Rival+4*Style+pose) : attack ? Cel.Lunge : Cel.Fencer;
-            Guest(guest,s*(1.46-(attack ? .34*f : 0)),0,dante ? (attack ? 1.45 : 1.14) : 1,s<0);
+            Guest(attack ? Cel.Lunge : Cel.Fencer,s*(1.46-(attack ? .34*f : 0)),0,1,s<0);
             Hero(phase==0 ? Cel.Startle : phase>=6 ? Cel.Win : attack ? Cel.Block : counter ? Cel.Strike : Cel.Guard,
                 s*(counter ? .43*f : 0),phase==5 ? .32*f : 0,s<0);
             return t<5.36;
