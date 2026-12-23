@@ -8,7 +8,7 @@ namespace Chibi
 {
     internal sealed class Theatre : IDisposable
     {
-        readonly Timer animation=new Timer { Interval=24 };
+        readonly Timer animation=new Timer { Interval=16 };
         readonly Timer idle=new Timer();
         readonly Timer blink=new Timer();
         readonly Timer settle=new Timer();
@@ -21,7 +21,7 @@ namespace Chibi
         Puppet puppet;
         bool articulated;
         int mask, lastReaction=-1, lastSpecial=-1, costume;
-        bool closedEyes, paused;
+        bool closedEyes, paused, automatic;
         public Point Home;
         public int Height=148;
         public Cel Rest { get; private set; }
@@ -38,7 +38,7 @@ namespace Chibi
             animation.Tick+=delegate { Frame(); };
             idle.Tick+=delegate {
                 int choice=Pick((int)Scene.Ball,Scenes.Names.Length,ref lastSpecial);
-                Play((Scene)choice);
+                Play((Scene)choice,true);
             };
             settle.Tick+=delegate {
                 if(Rest==Cel.Stand) Rest=Cel.Sit;
@@ -77,6 +77,7 @@ namespace Chibi
 
         public void React()
         {
+            Rest=Cel.Stand;
             if(Playing && (scenes.Current==Scene.Giggle || scenes.Current==Scene.Tickle)) Play(Scene.Tickle);
             else Play((Scene)Pick(0,(int)Scene.Dragon,ref lastReaction));
         }
@@ -90,22 +91,40 @@ namespace Chibi
             else Reset();
         }
 
-        public void Reset()
+        public void Activity()
+        {
+            if(paused || Playing) return;
+            idle.Stop();
+            idle.Interval=dice.Next(180000,300001);
+            idle.Start();
+        }
+
+        public void MoveTo(Point point)
+        {
+            Home=point;
+            if(paused) return;
+            if(Playing || Rest!=Cel.Stand) Reset();
+            else DrawActor(0,closedEyes ? Cel.Blink : Cel.Stand,0,0,1,false);
+        }
+
+        public void Reset() { Schedule(Cel.Stand,false); }
+
+        void Schedule(Cel rest,bool cooldown)
         {
             StopTimers();
             if(paused) return;
-            Rest=Cel.Stand;
+            Rest=rest;
             HideUnused(1);
             Still();
             busy(false);
-            idle.Interval=dice.Next(180000,300001);
+            idle.Interval=cooldown ? dice.Next(360000,660001) : dice.Next(180000,300001);
             settle.Interval=dice.Next(65000,100001);
             idle.Start(); settle.Start();
         }
 
         public void Pose(Cel cel)
         {
-            Reset(); Rest=cel; Still();
+            Schedule(cel,false); settle.Stop();
         }
 
         void Still()
@@ -116,13 +135,14 @@ namespace Chibi
             DrawActor(0,Rest,0,0,Rest==Cel.Stand ? 1 : .88,false);
         }
 
-        public void Play(Scene which)
+        public void Play(Scene which,bool fromIdle=false)
         {
             if(paused) return;
+            automatic=fromIdle;
             StopTimers();
             if(which==Scene.Duel && !art.HasRival) which=Scene.Clockwork;
             scenes.Current=which;
-            scenes.Rest=Rest;
+            scenes.Rest=which==Scene.Dragon || which==Scene.Courier || which==Scene.Arcade || which==Scene.Kitten ? Rest : Cel.Stand;
             if(which==Scene.Duel) scenes.Style=costume++%4;
             var area=Screen.FromPoint(Home).WorkingArea;
             scenes.Left=(double)(Home.X-area.Left)/Height;
@@ -135,13 +155,8 @@ namespace Chibi
         {
             mask=0;
             if(scenes.Play(clock.Elapsed.TotalSeconds)) { HideUnused(mask); return; }
-            Reset();
-            if(scenes.Current>=Scene.Ball)
-            {
-                idle.Interval=dice.Next(360000,660001);
-                Rest=scenes.Current==Scene.Axii ? Cel.Sleep : dice.Next(2)==0 ? Cel.Sit : Cel.Think;
-                Still();
-            }
+            var pose=scenes.Current==Scene.Axii ? Cel.Sleep : !automatic ? Cel.Stand : dice.Next(2)==0 ? Cel.Sit : Cel.Think;
+            Schedule(pose,automatic);
         }
         void DrawActor(int index,Cel cel,double x,double up,double size,bool flip)
         {

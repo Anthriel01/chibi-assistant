@@ -1,0 +1,32 @@
+﻿[CmdletBinding()]
+param([switch]$Voice,[switch]$Run,[switch]$Test)
+$ErrorActionPreference='Stop'
+Push-Location $PSScriptRoot
+try {
+    $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+    New-Item -ItemType Directory -Force -Path build | Out-Null
+    $options=@('/nologo','/warn:4','/optimize+','/platform:x64','/r:System.Web.Extensions.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')
+    $files=@(Get-ChildItem -LiteralPath src -Recurse -Filter *.cs | Select-Object -ExpandProperty FullName)
+    & $csc @options /target:winexe /out:build\ChibiAssistant.exe @files
+    if($LASTEXITCODE){throw 'Application build failed'}
+    Copy-Item -LiteralPath assets -Destination build -Recurse -Force
+    & .\scripts\pack.ps1
+    & .\scripts\local-cast.ps1
+    if($Voice){
+        & .\scripts\setup-voice.ps1
+        & .\scripts\setup-dictation.ps1
+    }
+    if($Test){
+        foreach($suite in @('BridgeTests','DictationTests','StageTests')){
+            & $csc @options "/main:$(if ($suite -eq 'BridgeTests'){'Chibi.'})$suite" "/out:build\$suite.exe" @files "tests\$suite.cs"
+            if($LASTEXITCODE){throw "$suite build failed"}
+            & ".\build\$suite.exe"
+            if($LASTEXITCODE){throw "$suite failed"}
+        }
+        & $csc @options /out:build\VoiceTests.exe src\Voice\*.cs tests\VoiceTests.cs
+        if($LASTEXITCODE){throw 'Voice test build failed'}
+        & .\build\VoiceTests.exe "$PSScriptRoot\build\voice"
+        if($LASTEXITCODE){throw 'Voice tests failed'}
+    }
+    if($Run){Start-Process -FilePath "$PSScriptRoot\build\ChibiAssistant.exe" -WorkingDirectory "$PSScriptRoot\build"}
+} finally { Pop-Location }
