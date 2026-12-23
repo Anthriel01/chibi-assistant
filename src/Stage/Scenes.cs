@@ -4,7 +4,7 @@ namespace Chibi
 {
     internal enum Scene
     {
-        Wave, Giggle, Bounce, Tickle, Kiss, Sulk, Ball, Kitten, Error,
+        Wave, Giggle, Bounce, Tickle, Kiss, Sulk, Shy, Okay, Ball, Kitten, Error,
         Dragon, Doors, Wardrobe, Courier, Duel, Arcade, Clockwork, Aard, Igni, Quen, Yrden, Axii
     }
 
@@ -14,7 +14,7 @@ namespace Chibi
     internal sealed partial class Scenes
     {
         public static readonly string[] Names = { "Selam", "Kahkaha", "Zıpla", "Gıdıkla", "Öpücük",
-            "Küs barış", "Top sektir", "Kedi misafiri", "Sistem hatası", "Ejderha nöbeti", "Kapı labirenti",
+            "Küs", "Utan", "Tamam!", "Top sektir", "Kedi misafiri", "Sistem hatası", "Ejderha nöbeti", "Kapı labirenti",
             "Sihirli gardırop", "Neon çiçek", "Dante ile düello", "Piksel kaçağı", "Saatçi ile düello",
             "Aard · Rüzgâr", "Igni · Şeker molası", "Quen · Savunma", "Yrden · Tuzak", "Axii · Uyku" };
         readonly Draw show;
@@ -68,7 +68,7 @@ namespace Chibi
                 case Scene.Duel: case Scene.Clockwork: return Spar(t);
                 case Scene.Courier: return Visit(t);
                 case Scene.Arcade: case Scene.Error: return Crash(t);
-                default: return Current>=Scene.Aard ? Signs(t) : React(t);
+                default: return Current>=Scene.Aard && Current<=Scene.Axii ? Signs(t) : React(t);
             }
         }
 
@@ -77,18 +77,30 @@ namespace Chibi
             switch(Current)
             {
                 case Scene.Bounce:
-                    double p=(t-.15)/.62;
-                    Hero(t<.15 || (t>.77 && t<.9) ? Cel.Crouch : t<=.77 ? Cel.Jump : Cel.Cheer,0,.84*Arc(p));
-                    return t<1.45;
-                case Scene.Giggle: case Scene.Tickle:
-                    bool tickle=Current==Scene.Tickle;
-                    double end=tickle ? 2.2 : 1.36;
-                    Hero(t<.15 ? Cel.Startle : t>end-.34 ? Cel.Blush : Cel.Laugh,
-                        (tickle ? .06 : .015)*Math.Sin(28*t),.085*Math.Abs(Math.Sin(13*t)));
-                    return t<end;
-                case Scene.Kiss: Hero(t<.35 ? Cel.Blush : Cel.Kiss,0,.05*Arc(t)); return t<1.4;
-                case Scene.Sulk: Hero(t<.6 ? Cel.Sulk : t<1.4 ? Cel.Cry : Cel.Cheer); return t<2.15;
-                default: Hero(t<.18 ? Cel.Blink : t<1.35 ? Cel.Wave : Cel.Cheer,0,.035*Math.Abs(Math.Sin(t*8))); return t<1.75;
+                    double p=(t-.25)/1.05;
+                    Hero(t<.25 || t>1.3 ? Cel.Crouch : Cel.Jump,0,.78*Arc(p));
+                    return t<1.65;
+                case Scene.Giggle:
+                    Hero(Cel.Laugh);
+                    return t<2.1;
+                case Scene.Tickle:
+                    Hero(Cel.Laugh,.035*Math.Sin(20*t),0);
+                    return t<2.5;
+                case Scene.Kiss:
+                    Hero(Cel.Kiss);
+                    return t<2.0;
+                case Scene.Sulk:
+                    Hero(Cel.Sulk);
+                    return t<2.5;
+                case Scene.Shy:
+                    Hero(Cel.Blush,.03*Math.Sin(4*t));
+                    return t<2.35;
+                case Scene.Okay:
+                    Hero(Cel.Cheer);
+                    return t<1.9;
+                default:
+                    Hero(Cel.Wave);
+                    return t<2.2;
             }
         }
 
@@ -122,27 +134,34 @@ namespace Chibi
 
         bool Doors(double t)
         {
-            double s=Side, center=1.55*s;
+            const double NominalFront=.86, NominalSpan=.92, DoorHalf=.48;
+            double total=Math.Max(.6,Left+Right);
+            double full=2*(NominalSpan+DoorHalf*NominalFront);
+            double scale=Math.Min(1,total/full);
+            double front=NominalFront*scale, span=NominalSpan*scale, pad=DoorHalf*front;
+            double s=Right>=Left ? 1 : -1;
+            double minCenter=-Left+span+pad, maxCenter=Right-span-pad;
+            double center=minCenter<=maxCenter ? Math.Max(minCenter,Math.Min(maxCenter,s*span)) : (Right-Left)*.5;
             int lap=(int)(t/1.45);
             double phase=t/1.45-lap;
             for(int i=0;i<3 && lap<3;i++)
             {
-                double size=1.14-i*.24;
-                double a=1.55-i*.6;
+                double size=front*(1-i*.22);
+                double a=span*(1-i*.32);
                 bool open=lap==i && phase>.1;
-                show(1+i*2,open ? Cel.Open : Cel.Shut,center-s*a,.39*i,size,s<0);
-                show(2+i*2,open ? Cel.Open : Cel.Shut,center+s*a,.39*i,size,s>0);
+                show(1+i*2,open ? Cel.Open : Cel.Shut,center-s*a,.28*scale*i,size,s<0);
+                show(2+i*2,open ? Cel.Open : Cel.Shut,center+s*a,.28*scale*i,size,s>0);
             }
             if(lap<3)
             {
-                double z=1-lap*.235, span=1.55-lap*.6;
-                double from=lap==1 ? span : -span;
+                double z=1-lap*.23, rowSpan=span*(1-lap*.32), rowY=.28*scale*lap;
+                double from=lap==1 ? rowSpan : -rowSpan;
                 if(phase<.79) Hero(Run(t),center+s*Mix(from,-from,(phase-.11)/.68),
-                    .39*lap+.07*Math.Abs(Math.Sin(t*16)),from*s<0,z*.87);
+                    rowY+.055*scale*Math.Abs(Math.Sin(t*16)),from*s<0,z*scale*.68);
                 if(phase>.28) show(7,Cel.Ghost,center+s*Mix(from,-from,(phase-.28)/.72),
-                    .39*lap+.26+.07*Math.Cos(t*12),.47*z,from*s<0);
+                    rowY+.2*scale*z+.05*scale*Math.Cos(t*12),.38*z*scale,from*s<0);
             }
-            else Hero(t<4.7 ? Cel.Startle : Cel.Pant,0,.34*Arc((t-4.35)/.5));
+            else Hero(t<4.7 ? Cel.Startle : Cel.Pant,0,.28*Arc((t-4.35)/.5));
             return t<5.55;
         }
 

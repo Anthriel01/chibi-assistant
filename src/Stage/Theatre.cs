@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -8,33 +9,109 @@ namespace Chibi
 {
     internal sealed class Theatre : IDisposable
     {
+        internal const int FirstAutoMinMs=360000, FirstAutoMaxMs=540000;
+        internal const int NextAutoMinMs=720000, NextAutoMaxMs=1080000;
+        internal const int RestChangeMinMs=180000, RestChangeMaxMs=300000;
+        internal static readonly Cel[] IdlePoses={ Cel.Sit,Cel.Think,Cel.Sleep };
+        internal static readonly Scene[] ClickReactions={
+            Scene.Wave,Scene.Giggle,Scene.Bounce,Scene.Tickle,Scene.Kiss,Scene.Sulk,Scene.Shy,Scene.Okay
+        };
+
+        sealed class ShuffleBag
+        {
+            readonly Scene[] items;
+            int cursor;
+            Scene previous;
+            bool hasPrevious;
+
+            public ShuffleBag(Scene[] source)
+            {
+                items=(Scene[])source.Clone();
+                cursor=items.Length;
+            }
+
+            public Scene Next(Random dice,Scene? avoid)
+            {
+                if(items.Length==0) return Scene.Wave;
+                if(items.Length==1) return items[0];
+                if(cursor>=items.Length)
+                {
+                    for(int i=items.Length-1;i>0;i--)
+                    {
+                        int j=dice.Next(i+1);
+                        Scene tmp=items[i];items[i]=items[j];items[j]=tmp;
+                    }
+                    if((hasPrevious && items[0]==previous) || (avoid.HasValue && items[0]==avoid.Value))
+                    {
+                        for(int i=1;i<items.Length;i++)
+                        {
+                            if((!hasPrevious || items[i]!=previous) && (!avoid.HasValue || items[i]!=avoid.Value))
+                            {
+                                Scene tmp=items[0];items[0]=items[i];items[i]=tmp;
+                                break;
+                            }
+                        }
+                    }
+                    cursor=0;
+                }
+                else if(avoid.HasValue && items[cursor]==avoid.Value)
+                {
+                    for(int i=cursor+1;i<items.Length;i++)
+                    {
+                        if(items[i]!=avoid.Value)
+                        {
+                            Scene tmp=items[cursor];items[cursor]=items[i];items[i]=tmp;
+                            break;
+                        }
+                    }
+                }
+                Scene choice=items[cursor++];
+                previous=choice;
+                hasPrevious=true;
+                return choice;
+            }
+        }
+
         readonly Timer animation=new Timer { Interval=30 };
         readonly Timer release=new Timer { Interval=12000 };
         readonly Timer idle=new Timer();
-        readonly Timer blink=new Timer();
         readonly Timer settle=new Timer();
         readonly Stopwatch clock=new Stopwatch();
         readonly Random dice=new Random();
         readonly Sprite[] actors=new Sprite[8];
         readonly Scenes scenes;
         readonly Action<bool> busy;
+        readonly Draw presenter;
+        readonly ShuffleBag clickBag;
+        readonly ShuffleBag specialBag;
         Art art;
         Puppet puppet;
         bool articulated;
-        int mask, lastReaction=-1, lastSpecial=-1, costume;
-        bool closedEyes, paused, automatic;
+        int mask, visibleMask, costume;
+        int lastIdleWait=-1, lastSettleWait=-1;
+        bool paused, automatic, hasPlayedAuto, idleCooldown;
         public Point Home;
         public int Height=148;
         public Cel Rest { get; private set; }
         public Sprite Star { get { return actors[0]; } }
         public bool Playing { get { return animation.Enabled; } }
         public string Pack { get; private set; }
+        internal int IdleInterval { get { return idle.Interval; } }
+        internal int SettleInterval { get { return settle.Interval; } }
+        internal Scene CurrentScene { get { return scenes.Current; } }
+        internal int VisibleMask { get { return visibleMask; } }
 
-        public Theatre(string folder, Action<bool> busy)
+        public Theatre(string folder, Action<bool> busy) : this(folder, busy, null) { }
+
+        internal Theatre(string folder, Action<bool> busy, Draw presenter)
         {
             this.busy=busy;
+            this.presenter=presenter;
+            Rest=Cel.Sit;
             actors[0]=new Sprite(false);
             scenes=new Scenes(DrawActor);
+            clickBag=new ShuffleBag(ClickReactions);
+            specialBag=new ShuffleBag(BuildAutoSpecials());
             Load(folder);
             release.Tick+=delegate {
                 release.Stop();
@@ -45,23 +122,33 @@ namespace Chibi
                 art.Trim(Rest);
             };
             animation.Tick+=delegate { Frame(); };
-            idle.Tick+=delegate {
-                int choice=Pick((int)Scene.Ball,Scenes.Names.Length,ref lastSpecial);
-                Play((Scene)choice,true);
-            };
-            settle.Tick+=delegate {
-                if(Rest==Cel.Stand) Rest=Cel.Sit;
-                else if(Rest==Cel.Sit) Rest=dice.Next(2)==0 ? Cel.Think : Cel.Sleep;
-                else Rest=Rest==Cel.Sleep ? Cel.Think : Cel.Sleep;
-                Still();
-                settle.Interval=dice.Next(55000,105000);
-            };
-            blink.Tick+=delegate {
-                if(Rest!=Cel.Stand || paused) {blink.Stop(); return;}
-                closedEyes=!closedEyes;
-                DrawActor(0,closedEyes ? Cel.Blink : Cel.Stand,0,0,1,false);
-                blink.Interval=closedEyes ? 145 : dice.Next(4200,9500);
-            };
+            idle.Tick+=delegate { StepIdle(); };
+            settle.Tick+=delegate { StepSettle(); };
+        }
+
+        static Scene[] BuildAutoSpecials()
+        {
+            var all=(Scene[])Enum.GetValues(typeof(Scene));
+            var list=new List<Scene>();
+            for(int i=0;i<all.Length;i++)
+                if(all[i]>=Scene.Ball) list.Add(all[i]);
+            return list.ToArray();
+        }
+
+        internal static bool IsIdlePose(Cel cel)
+        {
+            return cel==Cel.Sit || cel==Cel.Think || cel==Cel.Sleep;
+        }
+
+        internal static Cel NormalizeIdle(Cel cel)
+        {
+            return IsIdlePose(cel) ? cel : Cel.Sit;
+        }
+
+        internal static bool UsesWakeIntro(Scene which,bool interrupted)
+        {
+            return !interrupted && (which==Scene.Dragon || which==Scene.Courier ||
+                which==Scene.Arcade || which==Scene.Kitten);
         }
 
         public void Load(string folder)
@@ -78,22 +165,71 @@ namespace Chibi
             Pack=folder;
         }
 
-        int Pick(int first,int count,ref int prev)
+        int NextWait(int min,int max,ref int prev)
         {
-            int n;
-            do {n=dice.Next(first,count);} while(n==prev);
-            prev=n;
-            return n;
+            int span=max-min;
+            int gap=span/4;
+            int value=dice.Next(min,max+1);
+            if(prev>=min && prev<=max && gap>0)
+            {
+                for(int i=0;i<16 && Math.Abs(value-prev)<gap;i++)
+                    value=dice.Next(min,max+1);
+                if(Math.Abs(value-prev)<gap)
+                    value=prev-min>=max-prev ? dice.Next(min,prev-gap+1) : dice.Next(prev+gap,max+1);
+            }
+            prev=value;
+            return value;
+        }
+
+        internal int NextIdleDelay(bool subsequent)
+        {
+            return subsequent
+                ? NextWait(NextAutoMinMs,NextAutoMaxMs,ref lastIdleWait)
+                : NextWait(FirstAutoMinMs,FirstAutoMaxMs,ref lastIdleWait);
+        }
+
+        internal int NextRestDelay()
+        {
+            return NextWait(RestChangeMinMs,RestChangeMaxMs,ref lastSettleWait);
+        }
+
+        internal Cel NextIdlePose(Cel current)
+        {
+            current=NormalizeIdle(current);
+            int offset=dice.Next(IdlePoses.Length-1);
+            for(int i=0;i<IdlePoses.Length;i++)
+            {
+                if(IdlePoses[i]==current) continue;
+                if(offset==0) return IdlePoses[i];
+                offset--;
+            }
+            return Cel.Sit;
+        }
+
+        internal Scene NextClickReaction()
+        {
+            return clickBag.Next(dice,Playing ? (Scene?)scenes.Current : null);
+        }
+
+        internal Scene NextAutoSpecial()
+        {
+            return specialBag.Next(dice,Playing ? (Scene?)scenes.Current : null);
+        }
+
+        internal Cel PostScenePose(Scene finished,bool wasAutomatic)
+        {
+            if(finished==Scene.Axii) return Cel.Sleep;
+            if(wasAutomatic) return NextIdlePose(Rest);
+            return dice.Next(2)==0 ? Cel.Sit : Cel.Think;
         }
 
         public void React()
         {
-            Rest=Cel.Stand;
-            if(Playing && (scenes.Current==Scene.Giggle || scenes.Current==Scene.Tickle)) Play(Scene.Tickle);
-            else Play((Scene)Pick(0,(int)Scene.Dragon,ref lastReaction));
+            if(paused) return;
+            Play(NextClickReaction(),false);
         }
 
-        void StopTimers() { animation.Stop(); idle.Stop(); settle.Stop(); blink.Stop(); }
+        void StopTimers() { animation.Stop(); idle.Stop(); settle.Stop(); }
         public void Pause(bool value)
         {
             paused=value;
@@ -106,7 +242,7 @@ namespace Chibi
         {
             if(paused || Playing) return;
             idle.Stop();
-            idle.Interval=dice.Next(180000,300001);
+            idle.Interval=NextIdleDelay(idleCooldown);
             idle.Start();
         }
 
@@ -114,50 +250,54 @@ namespace Chibi
         {
             Home=point;
             if(paused) return;
-            if(Playing || Rest!=Cel.Stand) Reset();
-            else DrawActor(0,closedEyes ? Cel.Blink : Cel.Stand,0,0,1,false);
+            if(Playing) Reset();
+            else Still();
         }
 
-        public void Reset() { Schedule(Cel.Stand,false); }
+        public void Reset()
+        {
+            hasPlayedAuto=false;
+            Schedule(Cel.Sit,false);
+        }
 
         void Schedule(Cel rest,bool cooldown)
         {
             StopTimers();
             if(paused) return;
-            Rest=rest;
+            Rest=NormalizeIdle(rest);
+            idleCooldown=cooldown;
             HideUnused(1);
             Still();
             busy(false);
-            idle.Interval=cooldown ? dice.Next(360000,660001) : dice.Next(180000,300001);
-            settle.Interval=dice.Next(65000,100001);
+            idle.Interval=NextIdleDelay(cooldown);
+            settle.Interval=NextRestDelay();
             idle.Start(); settle.Start();
             release.Start();
         }
 
         public void Pose(Cel cel)
         {
-            Schedule(cel,false); settle.Stop();
+            Schedule(NormalizeIdle(cel),hasPlayedAuto); settle.Stop();
         }
 
         void Still()
         {
-            closedEyes=false;
-            blink.Stop();
-            if(Rest==Cel.Stand) { blink.Interval=dice.Next(4200,9500); blink.Start(); }
-            DrawActor(0,Rest,0,0,Rest==Cel.Stand ? 1 : .88,false);
+            Rest=NormalizeIdle(Rest);
+            DrawActor(0,Rest,0,0,.88,false);
         }
 
         public void Play(Scene which,bool fromIdle=false)
         {
             if(paused) return;
             automatic=fromIdle;
+            if(fromIdle) hasPlayedAuto=true;
             bool interrupted=Playing;
             StopTimers();
             release.Stop();
-            if(interrupted) {HideUnused(1);Rest=Cel.Stand;}
+            if(interrupted) HideUnused(1);
             if(which==Scene.Duel && !art.HasRival) which=Scene.Clockwork;
             scenes.Current=which;
-            scenes.Rest=which==Scene.Dragon || which==Scene.Courier || which==Scene.Arcade || which==Scene.Kitten ? Rest : Cel.Stand;
+            scenes.Rest=UsesWakeIntro(which,interrupted) ? NormalizeIdle(Rest) : Cel.Stand;
             if(which==Scene.Duel) scenes.Style=costume++%4;
             var area=Screen.FromPoint(Home).WorkingArea;
             scenes.Left=(double)(Home.X-area.Left)/Height;
@@ -166,16 +306,36 @@ namespace Chibi
             clock.Restart();
             animation.Start(); Frame();
         }
-        void Frame()
+
+        internal void StepIdle()
+        {
+            if(paused) return;
+            Play(NextAutoSpecial(),true);
+        }
+
+        internal void StepSettle()
+        {
+            if(paused || Playing) return;
+            Rest=NextIdlePose(Rest);
+            Still();
+            settle.Interval=NextRestDelay();
+        }
+
+        internal bool StepFrame(double seconds)
         {
             mask=0;
-            if(scenes.Play(clock.Elapsed.TotalSeconds)) { HideUnused(mask); return; }
-            var pose=scenes.Current==Scene.Axii ? Cel.Sleep : !automatic ? Cel.Stand : dice.Next(2)==0 ? Cel.Sit : Cel.Think;
-            Schedule(pose,automatic);
+            if(scenes.Play(seconds)) { HideUnused(mask); return true; }
+            Schedule(PostScenePose(scenes.Current,automatic),automatic || hasPlayedAuto);
+            return false;
         }
+
+        void Frame() { StepFrame(clock.Elapsed.TotalSeconds); }
+
         void DrawActor(int index,Cel cel,double x,double up,double size,bool flip)
         {
             mask|=1<<index;
+            visibleMask|=1<<index;
+            if(presenter!=null) { presenter(index,cel,x,up,size,flip); return; }
             if(actors[index]==null) actors[index]=new Sprite(true);
             bool rig=articulated && Playing && index==0 && (cel==Cel.Wave || cel==Cel.Jump ||
                 cel==Cel.Laugh || cel==Cel.Run || cel==Cel.Stride || cel==Cel.Stand || cel==Cel.Blink);
@@ -190,13 +350,16 @@ namespace Chibi
 
         void HideUnused(int bits)
         {
+            visibleMask&=bits;
+            if(presenter!=null) return;
             for(int i=0;i<actors.Length;i++)
                 if((bits&(1<<i))==0 && actors[i]!=null && actors[i].Visible) actors[i].Hide();
         }
+
         public void Dispose()
         {
             StopTimers();
-            foreach(var t in new[]{animation,idle,blink,settle,release}) t.Dispose();
+            foreach(var t in new[]{animation,idle,settle,release}) t.Dispose();
             foreach(var sprite in actors) if(sprite!=null) sprite.Dispose();
             if(puppet!=null) puppet.Dispose();
             art.Dispose();
