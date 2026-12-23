@@ -7,9 +7,9 @@ try {
     New-Item -ItemType Directory -Force -Path build | Out-Null
     $options=@('/nologo','/warn:4','/optimize+','/platform:x64','/r:System.Web.Extensions.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')
     $files=@(Get-ChildItem -LiteralPath src -Recurse -Filter *.cs | Select-Object -ExpandProperty FullName)
-    & $csc @options /target:winexe /out:build\ChibiAssistant.exe @files
+    & $csc @options /target:winexe /win32icon:assets\asistan.ico /out:build\ChibiAssistant.exe @files
     if($LASTEXITCODE){throw 'Application build failed'}
-    & $csc @options /target:winexe /out:Asistan.exe scripts\Launcher.cs
+    & $csc @options /target:winexe /win32icon:assets\asistan.ico /out:Asistan.exe scripts\Launcher.cs
     if($LASTEXITCODE){throw 'Launcher build failed'}
     & $csc @options /out:build\Chibi.Vosk.exe scripts\RecognizerHost.cs src\Voice\VoskNative.cs src\Voice\VoiceException.cs src\Voice\VoicePaths.cs src\Voice\SessionRecognizer.cs
     if($LASTEXITCODE){throw 'Recognizer host build failed'}

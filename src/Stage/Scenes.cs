@@ -57,7 +57,7 @@ namespace Chibi
         // Scenes ask for a direction, true meaning left. This turns it into a mirror flag for the drawn pose.
         bool Look(Cel cel,bool left)
         {
-            bool company=Current>=Scene.Ball && Current!=Scene.Error && Current!=Scene.Doors;
+            bool company=Current==Scene.Kiss || Current>=Scene.Ball && Current!=Scene.Error && Current!=Scene.Doors;
             if(!FacesLeft || !company) return left;
             switch(cel)
             {
@@ -71,9 +71,10 @@ namespace Chibi
         }
 
         // Guests swell in and shrink out while moving, so nobody appears or vanishes on a single frame.
-        static double Enter(double t) { return .15+.85*Ease(t/.2); }
-        static double Leave(double u) { return 1-.85*Ease((u-.72)/.28); }
+        static double Enter(double t) { return Math.Max(.06,Ease(t/.42)); }
+        static double Leave(double u) { return Math.Max(.06,1-Ease((u-.6)/.4)); }
         static double Dash(double u) { u=Unit(u); return u*u*(1.7-.7*u); }
+        static double Hop(double t,double start,double length,double height) { return height*Arc((t-start)/length); }
         // Back to the resting pose, on its resting side, before the scene ends.
         void Settle() { still=true;Hero(Cel.Sit); }
 
@@ -133,7 +134,7 @@ namespace Chibi
                 case Scene.Duel: return Duel(t);
                 case Scene.Clockwork: return Spar(t);
                 case Scene.Pizza: return Pizza(t);
-                case Scene.Rabbit: return Hop(t);
+                case Scene.Rabbit: return RabbitLesson(t);
                 case Scene.Raven: return ClockBird(t);
                 case Scene.Mail: return Mail(t);
                 case Scene.Courier: return Visit(t);
@@ -142,31 +143,36 @@ namespace Chibi
             }
         }
 
+        // One click plays one expression with both feet planted. Life comes from a springy start and slow breathing.
         bool React(double t)
         {
+            double spring=1+.07*Math.Exp(-6*t)*Math.Sin(18*t), breath=1+.012*Math.Sin(5*t);
             switch(Current)
             {
                 case Scene.Bounce:
-                    double p=(t-.25)/1.05;
-                    Hero(t<.25 || t>1.3 ? Cel.Crouch : Cel.Jump,0,.78*Arc(p));
-                    return t<1.65;
+                    // Dip, one jump with real weight, then a landing that sinks and recovers.
+                    const double Off=.32, Air=.64;
+                    double land=t-Off-Air;
+                    Hero(t>=Off && land<0 ? Cel.Jump : Cel.Crouch,0,.72*Arc((t-Off)/Air),false,
+                        t<Off ? 1-.07*Ease(t/Off) : land<0 ? 1 : 1-.1*Math.Exp(-5*land)*Math.Cos(13*land));
+                    return t<1.68;
                 case Scene.Giggle:
-                    Hero(Cel.Laugh);
+                    Hero(Cel.Laugh,0,0,false,spring);
                     return t<2.1;
                 case Scene.Tickle:
-                    Hero(Cel.Laugh,.035*Math.Sin(20*t),0);
+                    Hero(Cel.Laugh,0,0,false,1+.028*Math.Sin(24*t)*(.5+.5*Math.Abs(Math.Cos(1.8*t))));
                     return t<2.5;
                 case Scene.Kiss:
-                    Hero(Cel.Kiss);
+                    Hero(Cel.Kiss,0,0,Side<0,spring*breath+.05*Arc((t-.95)/.4));
                     return t<2.0;
                 case Scene.Sulk:
-                    Hero(Cel.Sulk);
+                    Hero(Cel.Sulk,0,0,false,spring*breath);
                     return t<2.5;
                 case Scene.Shy:
-                    Hero(Cel.Blush,.03*Math.Sin(4*t));
+                    Hero(Cel.Blush,0,0,false,(1-.04*Ease(t/.35))*(1+.012*Math.Sin(6*t)));
                     return t<2.35;
                 case Scene.Okay:
-                    Hero(Cel.Cheer);
+                    Hero(Cel.Cheer,0,0,false,spring*breath+.05*Arc((t-1)/.35));
                     return t<1.9;
                 default:
                     Hero(Cel.Wave);
@@ -204,13 +210,15 @@ namespace Chibi
             }
             else
             {
-                double back=t-end-.6;
-                double entry=(direction<0 ? Right : Left)+.35;
-                double duration=Math.Max(1.9,entry/2.5);
+                double back=t-end-.55;
+                double entry=(direction<0 ? Right : Left)+.1;
+                double duration=Math.Max(1.7,entry/2.7);
                 if(back<0) return true;
                 // Walk the whole way and catch a breath only after stopping.
-                if(back<duration) Hero(Cel.Walk,-direction*Mix(entry,0,back/duration),
-                    .05*Math.Abs(Math.Sin(7*back)),direction>0);
+                // Each tired step lifts, moves and plants, so the boots never glide.
+                double steps=Math.Max(4,Math.Round(duration*2.4)),stride=back/duration*steps,part=(stride-Math.Floor(stride))/.68;
+                if(back<duration) Hero(Cel.Walk,-direction*Mix(entry,0,(Math.Floor(stride)+Ease(part))/steps),
+                    .085*Arc(part),direction>0);
                 else { Hero(Cel.Pant,0,.027*Math.Abs(Math.Sin(4*back)),direction>0); return back<duration+1.15; }
             }
             return true;
@@ -228,11 +236,12 @@ namespace Chibi
             double center=Math.Max(reach-Left,0)-Math.Max(reach-Right,0);
             int lap=(int)(t/1.45);
             double phase=t/1.45-lap;
+            double prop=(.85+.15*Ease(t/.15))*(.85+.15*Ease((4.35-t)/.14));
             for(int i=0;i<3 && lap<3;i++)
             {
-                double size=front*(1-i*.22);
+                double size=front*(1-i*.22)*prop;
                 double a=span*(1-i*.32);
-                bool open=lap==i && phase>.1;
+                bool open=lap==i && phase>.05 && phase<.96;
                 show(1+i*2,open ? Cel.Open : Cel.Shut,center-s*a,.28*scale*i,size,s<0);
                 show(2+i*2,open ? Cel.Open : Cel.Shut,center+s*a,.28*scale*i,size,s>0);
             }
@@ -240,27 +249,31 @@ namespace Chibi
             {
                 double z=1-lap*.23, rowSpan=span*(1-lap*.32), rowY=.28*scale*lap;
                 double from=lap==1 ? rowSpan : -rowSpan;
-                if(phase<.79) Hero(Run(t),center+s*Mix(from,-from,(phase-.11)/.68),
+                if(phase>=.1 && phase<.79) Hero(Run(t),center+s*Mix(from,-from,(phase-.11)/.68),
                     rowY+.055*scale*Math.Abs(Math.Sin(t*16)),from*s<0,z*scale*.68);
-                if(phase>.28) show(7,Cel.Ghost,center+s*Mix(from,-from,(phase-.28)/.72),
+                if(phase>=.28 && phase<.94) show(7,Cel.Ghost,center+s*Mix(from,-from,(phase-.28)/.72),
                     rowY+.2*scale*z+.05*scale*Math.Cos(t*12),.38*z*scale,from*s<0);
             }
-            else Hero(t<4.7 ? Cel.Startle : Cel.Pant,0,.28*Arc((t-4.35)/.5));
+            else Hero(t<4.7 ? Cel.Startle : Cel.Pant,0,t<4.7 ? Hop(t,4.35,.35,.24) : .025*Math.Abs(Math.Sin(5*(t-4.7))));
             return t<5.55;
         }
 
         bool Mirror(double t)
         {
+            const double Cycle=1.9, End=5.6;
             double s=Side;
-            Guest(Cel.Mirror,1.06*s,0,1.18);
-            double u=t%2.25;
-            Cel costume=t<2.25 ? Cel.Wizard : Cel.Prince;
-            Cel cel=u<.42 ? (t<2.25 ? Cel.Think : Cel.Wizard) : u<.61 ? Cel.Turn :
-                u<.9 ? Cel.Magic : u<1.06 ? Cel.Turn : u<1.32 ? Cel.Magic : costume;
-            if(t>=4.5) cel=t<4.98 ? Cel.Magic : Cel.Cheer;
-            Hero(cel,0,.23*Arc((u-.42)/.9),s<0);
-            show(2,cel,s*1.06,.24,.64,Look(cel,s>0));
-            return t<5.7;
+            double prop=(.85+.15*Ease(t/.15))*(.85+.15*Ease((End-t)/.14));
+            int lap=Math.Min(2,(int)(t/Cycle));
+            double u=t-lap*Cycle;
+            // The spin speeds up into every reveal, and each costume lands with a small hop.
+            Cel cel=u<.5 ? (lap==0 ? Cel.Think : lap==1 ? Cel.Wizard : Cel.Prince) : u<.65 ? Cel.Turn : u<.78 ? Cel.Magic :
+                u<.89 ? Cel.Turn : u<.98 ? Cel.Magic : u<1.05 ? Cel.Turn : lap==0 ? Cel.Wizard : lap==1 ? Cel.Prince : Cel.Cheer;
+            double lift=u<1.05 ? Hop(u,.5,.55,.2) : Hop(u,1.12,.26,.07);
+            Guest(Cel.Mirror,1.06*s,0,1.18*prop);
+            if(t>=End-.2) { Settle();show(2,Cel.Sit,s*1.06,.24,.56*prop,false);return t<End; }
+            Hero(cel,0,lift,s<0);
+            show(2,cel,s*1.06,.24+.54*lift,.64*prop,Look(cel,s>0));
+            return true;
         }
 
         bool Kitten(double t)
@@ -271,56 +284,80 @@ namespace Chibi
             double room=Backstep(.25);
             double x=(Rest==Cel.Stand ? Mix(1.85,.95,Ease(t/.88)) : .95)-.19*Ease((t-1)/.45)+1.7*Dash(u);
             // The jolt backwards is a hop. The way back happens inside the laugh, before sitting down.
-            double retreat=room*Ease((t-1.73)/.32)*(1-Ease((t-3.35)/.5));
+            double retreat=room*Ease((t-1.73)/.32)*(1-Ease((t-3.7)/.32));
             int pose=walkIn || leaving ? (Beat(t,9) ? 2 : 3) : t<.52 ? 0 : t<1 ? 1 : t<1.39 ? 2 : t<1.65 ? 3 :
                 t<1.82 ? 4 : t<2.08 ? 5 : t<2.3 ? 6 : 7;
-            Guest(At(Cel.Kit,pose),s*x,.69*Arc((t-1.65)/.58)+(leaving ? .04*Math.Abs(Math.Sin(14*t)) : 0),
+            if(u<1) Guest(At(Cel.Kit,pose),s*x,.69*Arc((t-1.65)/.58)+(leaving ? .04*Math.Abs(Math.Sin(14*t)) : 0),
                 .49*(Rest==Cel.Stand ? Enter(t) : 1)*Leave(u),(s<0)!=leaving);
-            if(t>=5) { Settle();return t<5.2; }
+            if(t>=5.2) { Settle();return t<5.4; }
             Hero(t<1.73 ? Cel.Crouch : t<2.42 ? Cel.Startle : t<4.05 ? Cel.Laugh : Cel.Wave,-s*retreat,
-                t<2.42 ? .1*Arc((t-1.73)/.32) : t<4.05 ? .06*Math.Abs(Math.Sin(16*t)) : 0,s<0);
+                t<2.42 ? .2*Arc((t-1.73)/.32) : t<4.05 ? .17*Arc((t-3.7)/.32)+.03*Math.Abs(Math.Sin(16*t)) : 0,s<0);
             return true;
         }
 
         bool Ball(double t)
         {
-            double s=Side;
-            double u=(t%1.32)/1.32;
-            double x=.38+1.3*Math.Sin(Math.PI*u);
-            Guest(Cel.Ball,x*s,.09+(.95-.1*(int)(t/1.32))*Arc(u),.33, u>.5);
-            Hero(t>3.96 ? Cel.Cheer : u<.18 || u>.94 ? Cel.Kick : u<.75 ? Cel.Think : Cel.Crouch,0,0,s<0);
-            return t<4.35;
+            const double Lap=1.12;
+            double s=Side,k=t-.22,away=(k-3*Lap)/.75;
+            if(k<0) { Guest(Cel.Ball,.36*s,.1,.33*Enter(t));Hero(Cel.Crouch,0,0,s<0);return true; }
+            if(away<0)
+            {
+                int lap=(int)(k/Lap);
+                double u=k/Lap-lap;
+                Guest(Cel.Ball,s*(.36+.2*Math.Sin(Math.PI*u)),.1+(.95-.08*lap)*Arc(u),.33);
+                Hero(u<.18 || u>.93 ? Cel.Kick : u<.74 ? Cel.Stand : Cel.Crouch,0,0,s<0);
+                return true;
+            }
+            // The last kick sends it bouncing off instead of leaving it in the air.
+            if(away<1) Guest(Cel.Ball,s*(.36+1.7*away),.1+(away<.6 ? .55*Arc(away/.6) : .2*Arc((away-.6)/.4)),.33*Leave(away));
+            if(away>1.75) { Settle();return away<2; }
+            Hero(away<.2 ? Cel.Kick : Cel.Cheer,0,away<.2 ? 0 : Hop(away,.3,.4,.14)+Hop(away,.85,.35,.09),s<0);
+            return true;
         }
 
         bool Spar(double t)
         {
-            double s=Side;
-            int phase=(int)(t/.69);
-            double f=Arc(t/.69-phase);
+            const double Beats=.62;
+            double s=Side,u=(t-4.45)/.7;
+            int phase=(int)(t/Beats);
+            double f=Arc(t/Beats-phase);
             bool attack=phase==2 || phase==4, counter=phase==3 || phase==5;
-            Guest(attack ? Cel.Lunge : Cel.Fencer,s*(1.46-(attack ? .34*f : 0)),0,1,s<0);
+            // Close enough for the blades to meet. Whoever is hit gives ground.
+            double x=(phase==0 ? Mix(2.3,1.34,Ease(t/.5)) : 1.34)-(attack ? .28*f : counter ? -.1*f : 0)+1.4*Dash(u);
+            if(u<1) Guest(attack ? Cel.Lunge : Cel.Fencer,s*x,phase==0 || u>0 ? .04*Math.Abs(Math.Sin(14*t)) : 0,Enter(t)*Leave(u),(s<0)!=(u>0));
+            if(t>=5.2) { Settle();return t<5.4; }
             Hero(phase==0 ? Cel.Startle : phase>=6 ? Cel.Win : attack ? Cel.Block : counter ? Cel.Strike : Cel.Guard,
-                s*(counter ? .43*f : 0),phase==5 ? .32*f : 0,s<0);
-            return t<5.36;
+                s*(counter ? .38*f : attack ? -.06*f : 0),Hop(t,.05,.32,.1)+Hop(t,3.74,.38,.15)+Hop(t,4.3,.34,.1),s<0);
+            return true;
         }
 
         bool Visit(double t)
         {
-            double s=Side;
-            Guest(t<1.6 ? Cel.Courier : Cel.Flower,s*(Rest==Cel.Stand ? Mix(2.3,.92,Ease(t/1.4)) : .92),
-                .04*Math.Abs(Math.Sin(6*t)),1,s<0);
-            Hero(t<1 ? Cel.Wave : t<1.7 ? Cel.Startle : t<3.55 ? Cel.Blush : Cel.Kiss,0,.12*Arc((t-1.7)/.46),s<0);
-            return t<4.5;
+            double s=Side,u=(t-3.85)/.8;
+            bool leaving=u>0,walk=leaving || Rest==Cel.Stand && t<.62;
+            // The flower comes out first. The gasp, the blush and the kiss answer it.
+            if(u<1) Guest(t<.7 || leaving ? Cel.Courier : Cel.Flower,s*((Rest==Cel.Stand ? Mix(2.3,.92,Ease(t/.62)) : .92)+1.6*Dash(u)),
+                (walk ? .05 : .012)*Math.Abs(Math.Sin((walk ? 13 : 5)*t)),(Rest==Cel.Stand ? Enter(t) : 1)*Leave(u),(s<0)!=leaving);
+            if(t>=4.7) { Settle();return t<4.9; }
+            Hero(t<.82 ? Cel.Wave : t<1.4 ? Cel.Startle : t<2.7 ? Cel.Blush : t<3.75 ? Cel.Kiss : Cel.Wave,0,
+                Hop(t,.82,.36,.12)+Hop(t,2.7,.3,.08),s<0,t>=1.4 && t<3.75 ? 1+.012*Math.Sin(5*t) : 1);
+            return true;
         }
 
         bool Crash(double t)
         {
             if(Current==Scene.Arcade)
             {
-                Guest(Cel.Ghost,Side*(.72+.28*Math.Sin(t*4)),.58+.26*Math.Sin(t*6),.46,Side<0);
-                Hero(t<.65 ? Cel.Startle : t<1.45 ? Cel.Glitch : t<3.6 ? Cel.Pixel : Cel.Red,
-                    .12*Math.Sin(11*t),.34*Arc((t-2)/.77),Side<0);
-                return t<4.2;
+                double u=(t-3.3)/.55;
+                if(u<1) Guest(Cel.Ghost,Side*(.72+.28*Math.Sin(t*4)+1.5*Dash(u)),.58+.26*Math.Sin(t*6),
+                    .46*(Rest==Cel.Stand ? Enter(t) : 1)*Leave(u),(Side<0)!=(u>0));
+                if(t>=4) { Settle();return t<4.2; }
+                bool shaking=t>=.65 && t<1.4 || t>=2.85 && t<3.5;
+                // Pixel hops move in steps, like the picture.
+                double jump=Hop(t,1.7,.4,.24)+Hop(t,2.3,.4,.24);
+                Hero(t<.65 ? Cel.Startle : t<1.4 ? Cel.Glitch : t<2.85 ? Cel.Pixel : t<3.5 ? Cel.Red : Cel.Blink,
+                    shaking ? .035*Math.Sin(36*t) : 0,t<.65 ? Hop(t,0,.3,.1) : Math.Round(jump*16)/16,Side<0);
+                return true;
             }
             Hero(t<.45 ? Cel.Think : t<1.45 ? (Beat(t,6) ? Cel.Glitch : Cel.Pixel) : t<2.4 ? Cel.Red : Cel.Blink,
                 t>.45 && t<2.4 ? .04*Math.Sin(36*t) : 0);

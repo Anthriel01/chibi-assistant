@@ -92,10 +92,11 @@ namespace Chibi
             }
             else if(cel==Cel.Laugh)
             {
-                double wave=Math.Sin(22*time);
-                Joint(boots,34,0,0,-49,0);
-                Joint(hug,39,48,0,-46,5*wave);
-                Joint(smile,65,104,-7+3*wave,-85+3*Math.Cos(22*time),7*Math.Sin(22*time-.6));
+                // Laughter comes in bursts. The offset keeps the body over the resting pose.
+                double wave=Math.Sin(22*time)*(.72+.28*Math.Sin(5*time));
+                Joint(boots,34,0,5,-49,0);
+                Joint(hug,39,48,5,-46,5*wave);
+                Joint(smile,65,104,-2+3*wave,-85+3*Math.Cos(22*time),7*Math.Sin(22*time-.6));
             }
             else
             {

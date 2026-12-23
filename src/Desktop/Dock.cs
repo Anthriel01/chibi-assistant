@@ -107,9 +107,16 @@ namespace Chibi
             stage.Star.ContextMenuStrip=ContextMenuStrip=menu;
             MakeMenu();
             InitHud();
-            tray=new NotifyIcon { Text=Text,Visible=true,ContextMenuStrip=menu,Icon=SystemIcons.Application };
+            tray=new NotifyIcon { Text=Text,Visible=true,ContextMenuStrip=menu,Icon=AppIcon() };
             tray.DoubleClick+=delegate { SetHidden(!hidden); };
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplayChanged;
+        }
+
+        static Icon AppIcon()
+        {
+            try { return Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application; }
+            catch(ArgumentException) { return SystemIcons.Application; }
+            catch(IOException) { return SystemIcons.Application; }
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }

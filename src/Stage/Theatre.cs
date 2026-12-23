@@ -72,7 +72,8 @@ namespace Chibi
             }
         }
 
-        readonly Timer animation=new Timer { Interval=30 };
+        // One system tick (15.6 ms). An interval of 30 lands between ticks and alternates between two and three of them.
+        readonly Timer animation=new Timer { Interval=15 };
         readonly Timer release=new Timer { Interval=12000 };
         readonly Timer idle=new Timer();
         readonly Timer settle=new Timer();
