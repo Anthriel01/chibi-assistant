@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Chibi
 {
-    // Numbering matches the row-major order of the four sheets.
+    // Numbering matches the row-major order of each sheet.
     internal enum Cel
     {
         Stand, Blink, Wave, Laugh, Crouch, Jump, Startle, Blush,
@@ -19,7 +19,8 @@ namespace Chibi
         Dragon, Sniff, Fly, Gallop, Cat, Stalk, Leap, Ball,
         Courier, Flower, Fencer, Lunge, Shut, Open, Mirror, Ghost,
         Rival, Wind=64, Fire, Shield, Trap, Halo, Candy, Toast, Bunny,
-        Visitor, Aard, Igni, Quen, Yrden, Axii
+        Visitor, Aard, Igni, Quen, Yrden, Axii,
+        Drake=80, Hare=88, Kit=96, Raven=104, Pizza=112, Fox=120
     }
 
     // Frames live as small PNGs (packed by scripts/pack.ps1, or sliced here for custom folders) and are
@@ -28,7 +29,9 @@ namespace Chibi
     internal sealed class Art : IDisposable
     {
         internal const int FrameSize = 192;
-        const int Count = 78, Portraits = 72, Capacity = 16;
+        internal static readonly string[] Guests={"dragon","rabbit","cat","raven","pizza","fox"};
+        const int Count = 128, Capacity = 16;
+        static readonly Cel[] GuestDefaults={Cel.Dragon,Cel.Bunny,Cel.Cat,Cel.Ghost,Cel.Rival,Cel.Courier};
         const int Opaque = 64;
         const int MaxTracedPixels = 2560 * 2560;
         const string PackVersion = "chibi-pack-1";
@@ -53,7 +56,8 @@ namespace Chibi
                 if (disposed) throw new ObjectDisposedException("Art");
                 int i = (int)cel;
                 Bitmap frame = Frame(i);
-                if (frame == null && i >= Portraits) frame = Frame((int)Cel.Bunny);
+                if (frame == null && i >= (int)Cel.Drake) frame = Frame((int)GuestDefaults[(i-(int)Cel.Drake)/8]);
+                if (frame == null && i >= (int)Cel.Visitor) frame = Frame((int)Cel.Bunny);
                 if (frame == null && i >= 16 && i < 32) frame = Frame(Substitute[i - 16]);
                 return frame ?? Frame(0);
             }
@@ -83,11 +87,8 @@ namespace Chibi
                 Load(Root, "guests.png", 32, true);
                 Load(Root, "duel.png", 48, false);
                 Load(Root, "spells.png", 64, true);
-                for (int i=Portraits; i<Count; i++)
-                {
-                    string portrait=Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "local", ((Cel)i).ToString()+".png");
-                    if (File.Exists(portrait)) sources[i]=portrait;
-                }
+                for(int i=0;i<Guests.Length;i++)
+                    Load(Root,Guests[i]+".png",(int)Cel.Drake+i*8,false);
             }
             catch { Dispose(); throw; }
         }
@@ -123,7 +124,6 @@ namespace Chibi
         Bitmap Decode(int i)
         {
             var path = sources[i] as string;
-            if (i >= Portraits) using (Bitmap b = Open(path)) return Fit(b, FrameSize);
             using (Stream stream = path != null
                 ? (Stream)new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete)
                 : new MemoryStream((byte[])sources[i], false))
@@ -199,7 +199,7 @@ namespace Chibi
             if (stamp.Length != 2 || !int.TryParse(stamp[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out mask)) return false;
             if (!stamp[0].StartsWith(PackVersion + " ", StringComparison.Ordinal)) return false;
             if (File.Exists(full) && stamp[0] != Stamp(full)) return false;
-            var files = new string[16];
+            var files = new string[offset>=64 ? 8 : 16];
             for (int i=0; i<files.Length; i++)
             {
                 if ((mask & 1<<i) == 0) continue;
@@ -257,7 +257,7 @@ namespace Chibi
             }
             if (offset == 48 && width == 1261) { x = new[] {0,300,579,984,1261}; y = new[] {0,330,617,941,height}; }
             if (offset == 64 && width == 1774) x = new[] {0,435,893,1323,1774};
-            int rows = offset == 64 ? 2 : 4;
+            int rows = offset >= 64 ? 2 : 4;
             var cells = new Rectangle[rows*4];
             for (int i=0; i<cells.Length; i++)
             {

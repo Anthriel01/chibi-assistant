@@ -23,6 +23,8 @@ static class Pack
             frames += Sheet(assets, "guests", cache, 32);
             frames += Sheet(assets, "duel", cache, 48);
             frames += Sheet(assets, "spells", cache, 64);
+            for(int i=0;i<Art.Guests.Length;i++)
+                frames += Sheet(assets, Art.Guests[i], cache, (int)Cel.Drake+8*i);
             Console.WriteLine("Packed {0} frames", frames);
             return 0;
         }
