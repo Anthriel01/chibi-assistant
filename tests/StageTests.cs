@@ -19,13 +19,14 @@ class StageTests
         {
             art.Validate();
             using(var rig=new Puppet(art))
+            using(var frame=new Bitmap(178,172,System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
+            using(var graphics=Graphics.FromImage(frame))
             {
                 foreach(var pose in new[]{Cel.Jump,Cel.Run,Cel.Wave,Cel.Laugh})
                 for(int i=0;i<32;i++)
                 {
-                    Bitmap frame=rig.Sample(pose,i/32.0);
-                    if(frame.Height!=Puppet.Height || frame.Width!=Puppet.Width)
-                        throw new Exception("Unexpected rig geometry");
+                    rig.Draw(graphics,frame.Size,pose,i/32.0,i%2==0);
+                    if(frame.GetPixel(89,84).A<80) throw new Exception("Missing puppet center");
                 }
             }
             for(int i=1;i<72;i++) if(art[(Cel)i]==art[Cel.Stand]) throw new Exception("Missing sprite "+i);

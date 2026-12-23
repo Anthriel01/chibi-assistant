@@ -90,6 +90,26 @@ namespace Chibi
             g=Graphics.FromImage(surface);
         }
 
+        void Present(Point dst,Size size)
+        {
+            var src=Point.Empty;
+            var blend=new Blend { Alpha=255, Format=1 };
+            g.Flush();
+            if(!UpdateLayeredWindow(Handle,IntPtr.Zero,ref dst,ref size,dc,ref src,0,ref blend,2))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            lastPosition=dst;
+            if(!Visible) Show();
+        }
+
+        public void Pose(Puppet rig,Cel cel,double time,int x,int baseline,int scale,bool flip)
+        {
+            var size=new Size(Puppet.Width*scale/192,Puppet.Height*scale/192);
+            Allocate(size);
+            last=null;
+            rig.Draw(g,size,cel,time,flip);
+            Present(new Point(x-size.Width/2,baseline-size.Height),size);
+        }
+
         public void Place(Bitmap frame,int x,int baseline,int scale,bool flip,bool moving=false,double angle=0)
         {
             if(Visible && !moving && last==frame && lastSize==scale && lastFlip==flip && angle==lastAngle)
@@ -102,8 +122,6 @@ namespace Chibi
                 float ratio=scale/192f;
                 var size=new Size(Math.Max(1,(int)(frame.Width*ratio)),Math.Max(1,(int)(frame.Height*ratio)));
                 var dst=new Point(x-size.Width/2,baseline-size.Height);
-                var src=Point.Empty;
-                var blend=new Blend { Alpha=255, Format=1 };
                 Allocate(size);
                 g.ResetTransform();
                 g.Clear(Color.Transparent);
@@ -116,13 +134,10 @@ namespace Chibi
                 }
                 if(frame.Size==size) g.DrawImageUnscaled(frame,0,0);
                 else g.DrawImage(frame,new Rectangle(Point.Empty,size));
-                g.Flush();
-                if(!UpdateLayeredWindow(Handle,IntPtr.Zero,ref dst,ref size,dc,ref src,0,ref blend,2))
-                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                Present(dst,size);
                 last=moving ? null : frame;lastSize=scale;lastFlip=flip;
-                lastPosition=dst;lastAngle=angle;
+                lastAngle=angle;
             }
-            if(!Visible) Show();
         }
     }
 }

@@ -181,10 +181,10 @@ namespace Chibi
                 cel==Cel.Laugh || cel==Cel.Run || cel==Cel.Stride || cel==Cel.Stand || cel==Cel.Blink);
             double t=clock.Elapsed.TotalSeconds;
             if(rig && puppet==null) puppet=new Puppet(art);
-            var image=rig ? puppet.Sample(cel,t) : art[cel];
             bool changedLayer=!actors[index].Visible;
-            actors[index].Place(image,Home.X+(int)(Height*x),Home.Y-(int)(Height*up),
-                (int)(Height*size),flip,rig || cel==Cel.Ball,cel==Cel.Ball ? t*330 : 0);
+            int px=Home.X+(int)(Height*x),py=Home.Y-(int)(Height*up),scale=(int)(Height*size);
+            if(rig) actors[index].Pose(puppet,cel,t,px,py,scale,flip);
+            else actors[index].Place(art[cel],px,py,scale,flip,cel==Cel.Ball,cel==Cel.Ball ? t*330 : 0);
             if(changedLayer && index>0 && scenes.Current==Scene.Doors && Star.Visible) Star.BringToFront();
         }
 

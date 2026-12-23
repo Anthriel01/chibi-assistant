@@ -10,17 +10,15 @@ namespace Chibi
     internal sealed class Puppet : IDisposable
     {
         internal const int Width=232, Height=224;
-        readonly Bitmap canvas=new Bitmap(Width,Height,PixelFormat.Format32bppPArgb);
-        readonly Graphics g;
+        Graphics g;
+        float scaleX,scaleY;
+        int origin;
         readonly Bitmap head,closed,torso,leftArm,rightArm,leftLeg,rightLeg,openHand,
             scared,runner,nearArm,farArm,smile,hug,boots,cheer;
         readonly System.Collections.Generic.List<Bitmap> parts=new System.Collections.Generic.List<Bitmap>();
 
         public Puppet(Art art)
         {
-            g=Graphics.FromImage(canvas);
-            g.InterpolationMode=InterpolationMode.Bilinear;
-            g.PixelOffsetMode=PixelOffsetMode.Half;
             var stand=art[Cel.Stand];
             head=Piece(stand,0,0,117,107,0,0,117,0,117,100,78,100,68,104,56,107,37,105,26,101,0,101);
             closed=Piece(art[Cel.Blink],0,0,118,107,0,0,118,0,118,99,78,100,68,104,56,107,37,105,24,101,0,101);
@@ -62,21 +60,29 @@ namespace Chibi
         void Joint(Bitmap part,float pivotX,float pivotY,double x,double y,double angle)
         {
             g.ResetTransform();
+            if(origin!=0) g.TranslateTransform(origin,0);
+            g.ScaleTransform(scaleX,scaleY);
             g.TranslateTransform((float)(Width*.5+x),(float)(Height+y));
             g.RotateTransform((float)angle);
             g.DrawImage(part,-pivotX,-pivotY,part.Width,part.Height);
         }
 
-        public Bitmap Sample(Cel cel,double time)
+        // Borrow the sprite's existing premultiplied surface for the duration of this call.
+        public void Draw(Graphics target,Size pixels,Cel cel,double time,bool flip)
         {
+            g=target;
+            origin=flip ? pixels.Width : 0;
+            scaleX=pixels.Width/(float)Width*(flip ? -1 : 1);
+            scaleY=pixels.Height/(float)Height;
+            g.InterpolationMode=InterpolationMode.Bilinear;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
             g.Clear(Color.Transparent);
-            if(cel==Cel.Run || cel==Cel.Stride || cel==Cel.Walk)
+            if(cel==Cel.Run || cel==Cel.Stride)
             {
-                bool tired=cel==Cel.Walk;
-                double phase=time*(tired ? 7.2 : 15.5);
+                double phase=time*15.5;
                 double swing=Math.Sin(phase), lift=Math.Cos(phase);
-                double pelvis=-46+Math.Abs(swing)*(tired ? 1.5 : 7);
-                double angle=tired ? 23 : 61;
+                double pelvis=-46+Math.Abs(swing)*7;
+                const double angle=61;
                 Joint(farArm,43,22,-21,pelvis-27,-swing*angle*.71);
                 Joint(rightLeg,10,4,7,pelvis-Math.Max(0,lift)*6,angle*swing-10);
                 Joint(leftLeg,15,4,-7,pelvis-Math.Max(0,-lift)*6,-angle*swing-10);
@@ -107,12 +113,11 @@ namespace Chibi
                 else Joint(cel==Cel.Blink ? closed : head,53,103,0,y-41,tilt);
             }
             g.ResetTransform();
-            return canvas;
+            g=null;
         }
 
         public void Dispose()
         {
-            g.Dispose(); canvas.Dispose();
             foreach(var part in parts) part.Dispose();
         }
     }
