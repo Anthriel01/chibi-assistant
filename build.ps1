@@ -9,6 +9,8 @@ try {
     $files=@(Get-ChildItem -LiteralPath src -Recurse -Filter *.cs | Select-Object -ExpandProperty FullName)
     & $csc @options /target:winexe /out:build\ChibiAssistant.exe @files
     if($LASTEXITCODE){throw 'Application build failed'}
+    & $csc @options /out:build\Chibi.Vosk.exe scripts\RecognizerHost.cs src\Voice\VoskNative.cs src\Voice\VoiceException.cs src\Voice\VoicePaths.cs src\Voice\SessionRecognizer.cs
+    if($LASTEXITCODE){throw 'Recognizer host build failed'}
     Copy-Item -LiteralPath assets -Destination build -Recurse -Force
     & .\scripts\pack.ps1
     & .\scripts\local-cast.ps1
@@ -27,6 +29,10 @@ try {
         if($LASTEXITCODE){throw 'Voice test build failed'}
         & .\build\VoiceTests.exe "$PSScriptRoot\build\voice"
         if($LASTEXITCODE){throw 'Voice tests failed'}
+        & $csc @options /main:WorkerTests /out:build\WorkerTests.exe @files tests\WorkerTests.cs
+        if($LASTEXITCODE){throw 'Worker test build failed'}
+        & .\build\WorkerTests.exe
+        if($LASTEXITCODE){throw 'Worker tests failed'}
     }
     if($Run){Start-Process -FilePath "$PSScriptRoot\build\ChibiAssistant.exe" -WorkingDirectory "$PSScriptRoot\build"}
 } finally { Pop-Location }

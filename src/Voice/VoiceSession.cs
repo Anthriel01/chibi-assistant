@@ -231,6 +231,10 @@ namespace Chibi
                 {
                     recognizer = recognizerOverrideFactory();
                 }
+                else if (voiceDirectoryOverride==null)
+                {
+                    recognizer=new SessionRecognizer(cts.Token);
+                }
                 else
                 {
                     VoicePaths paths = VoicePaths.Resolve(voiceDirectoryOverride);
@@ -303,7 +307,8 @@ namespace Chibi
                 else
                     EmitStatus(gen, "Dinliyorum…");
 
-                int emptyWaits=0;
+                int emptyWaits=0, quietMs=0;
+                var remote=recognizer as SessionRecognizer;
                 while (!cts.IsCancellationRequested && IsCurrent(gen))
                 {
                     byte[] frame;
@@ -336,9 +341,16 @@ namespace Chibi
                         // WARM IDLE: VAD gates Vosk so idle silence uses ~0% Vosk CPU.
                         if (!vadRes.IsActive && !vadRes.JustEnded)
                         {
+                            if(remote!=null && remote.Loaded && (quietMs+=frameMs)>=30000)
+                            {
+                                remote.ReleaseModel();
+                                totalBytesFedToRec=0;
+                                quietMs=0;
+                            }
                             Array.Clear(frame, 0, frame.Length);
                             continue;
                         }
+                        quietMs=0;
 
                         int maxWakeBytes = (int)Math.Min(int.MaxValue, (((long)timing.MaxWakeBurstMs + 200L) * BytesPerSecond) / 1000L);
 
@@ -620,6 +632,9 @@ namespace Chibi
                                     Volatile.Write(ref ignoreIncomingFrames, 1);
                                     DrainAndZeroQueue(queue);
                                 }
+
+                                // Don't hold two speech models during multilingual transcription.
+                                if(remote!=null) {remote.ReleaseModel();totalBytesFedToRec=0;}
 
                                 try
                                 {

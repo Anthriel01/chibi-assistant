@@ -37,6 +37,10 @@ using (var voice = new VoiceSession())
 
 ## Gizlilik ve Bellek
 
+Masaüstü uygulamasında sessizlik filtresi ana işlemde çalışır. İlk sesle birlikte yerel `Chibi.Vosk.exe` başlar. Ses, işleme yönlendirilmiş standart girdi üzerinden gönderilir. Yardımcı işlem 30 saniyelik sessizliğin ardından, dikte çözülürken veya kullanıcı mikrofonu kapattığında sonlanır. Kısa bir ön bellek ve işlem kuyruğu, ilk yükleme sırasında gelen ses karelerini tutar. Model başlatma gecikmesi bilgisayara göre değişir.
+
+`scripts/setup-dictation.ps1` çok dilli Whisper small Q5 modelini ve whisper.cpp çalıştırıcısını doğrulayarak indirir. Dil menüsünde Türkçe, İngilizce veya otomatik algılama seçilebilir. Çözümleyici çalışamazsa Vosk Türkçe metni kullanılır. Göndermeden önce özellikle teknik terimleri kontrol et.
+
 - Ham ses hiçbir zaman diske (`.wav`, geçici dosya vb.) yazılmaz; yalnızca sınırlı bellek içi arabelleklerde tutulur (cümle en çok 30 sn, uyandırma patlaması en çok 8 sn).
 - Ses arabellekleri kullanıldıktan sonra `Array.Clear` ile sıfırlanır.
 
