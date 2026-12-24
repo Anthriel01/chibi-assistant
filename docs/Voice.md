@@ -42,6 +42,8 @@ Masaüstü uygulamasında sessizlik filtresi ana işlemde çalışır. İlk sesl
 
 Mikrofon 40 ms’lik ses kareleri verir. Konuşma algılayıcısı son sekiz kareyi döngüsel olarak tutar. Kuyruk, tanıyıcı yüklenirken en çok 12 saniyelik ses biriktirir ve kullanılan kareleri temizleyerek yeniden kullanır. Sınır aşılırsa eksik komutla işlem yapmamak için oturum hata verir. Elle bitirince o ana kadar kuyruğa giren ses işlenir ve daha sonraki kareler alınmaz.
 
+Sıcak mod, konuşmalar arasında odanın gürültü düzeyini hatırlar. “Dinliyorum…” öncesinde kuyruğa giren sessizlik, yanıt vermek için ayrılan beş saniyeyi tüketmez. Vosk yardımcı işlemi modeli bellekte tuttuğu süre boyunca her yeni konuşma parçası için kelime zamanlarını sıfırdan başlatır. `ChibiAssistant.exe` ve `Chibi.Vosk.exe` aynı derlemeden gelmelidir.
+
 `scripts/setup-dictation.ps1` çok dilli Whisper small Q5 modelini ve whisper.cpp çalıştırıcısını doğrulayarak indirir. Dil Türkçeye sabittir. Çözümleyici çalışamazsa Vosk Türkçe metni kullanılır. Göndermeden önce özellikle teknik terimleri kontrol et.
 
 - Yerel çözücüde ham ses diske yazılmaz; yalnızca sınırlı bellek içi arabelleklerde tutulur (kayıt en çok 90 sn, uyandırma patlaması en çok 8 sn).

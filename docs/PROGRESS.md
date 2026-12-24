@@ -12,8 +12,11 @@ Son güncelleme 2026-12-24
 3. Sanal ekran konumları sınandı. Farklı DPI kullanan fiziksel monitörler arasında taşıma ve tam günlük kaynak tüketimi hâlâ gerçek donanımda gözlenecek.
 
 ## Bitti
+- Kapı geçişleri koyu kemere, yansımalar aynanın camına göre ayarlandı. Neon üç ana karakteri iki yönde izledi. Yedi sahnelik tekrarda Windows çizim tamponu değişimleri 722’den 157’ye indi. 105 yakınlaştırma adımında altı tampon kullanıldı. 66 arayüz kontrolü geçti · d617b19.
+- Derleme sırasında açık olan değişmemiş kareler yeniden yazılmıyor. Kilitli, eksik ve bozuk dosyalarla paketleme sınandı · f3ff3d6.
+- Sıcak modda gürültü düzeyi komutlar arasında korunuyor. Modelin açılmasını beklerken sıraya giren sessizlik yanıt süresinden düşülmüyor. Vosk yardımcı işleminde 30 kısmi sıfırlamadan sonra ilk kelimenin bitişi yine 0,54 saniye çıktı. İki mod da çok dilli yerel dikteyle yeniden denendi.
 - Durum yazısı iki yandan da taşacaksa mikrofon ve T düğmelerinin üstüne veya altına geçiyor. Dört ekran alanı, altı ölçek ve 21 konumla 504 yerleşim sınandı. Bunlar sanal koordinat testleri.
-- Görünmeyen test masaüstünde 360 sahne başlangıcı ve kesintisinden sonra GDI nesnesi sayısı 150 olarak kaldı. 64 arayüz kontrolü geçti. Mikrofon kullanmayan sıcak mod testinde 20 saniye sessizlikte 15,6 ms işlemci süresi ve sıfır nesil 0 çöp toplama ölçüldü. Bu ölçüm yalnızca ses test sürecine ait.
+- Görünmeyen test masaüstünde 360 sahne başlangıcı ve kesintisinden sonra GDI nesnesi sayısı 150 olarak kaldı. Mikrofon kullanmayan sıcak mod testinde 20 saniye sessizlikte 15,6 ms işlemci süresi ölçüldü. Bu ölçüm yalnızca ses test sürecine ait.
 - Kıvılcım’ın Küçük Nel başına konarken yön değiştirmesi giderildi. Üç ana karakterin de bekleme pozu kontrol ediliyor · 247e265.
 - Ses kuyruğu ve konuşma algılayıcısı ısındıktan sonra 90.000 sessiz kareyi aynı tamponlarla işledi. Elle bitirme, model yüklenirken gelen konuşmanın sonunu koruyor. Yerel Vosk ve Whisper, örnek kayıttaki “GitHub'a push et” ifadesini sıcak ve tek seferlik modlarda tanıdı.
 - Çıkarılmış Windows paketinde 208 poz ve 30 sahne doğrulandı. Dört başlangıç pozu ve üç ekran konumunda 197.954 oyuncu örneği geçti. Ayrı masaüstünde 61 arayüz kontrolü geçti. Nel’in toz bulutu ve baş üstünde bekleme pozu ile Mango’nun dönüşü videodan incelenerek ayarlandı.

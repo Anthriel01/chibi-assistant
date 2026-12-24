@@ -74,6 +74,7 @@ namespace Chibi
             TestRealVoskManualVoiceSession(voicePath);
             TestWarmIdleVadZeroVoskCalls();
             TestWarmWakePauseCaptureAndKeepListening();
+            TestWarmDelayedPrompt();
             TestWarmSingleBreathSlicesAfterWakeWord();
             TestWarmSecondWakeSingleBreathCumulativeTimestamp();
             TestWarmSteadyNoiseAdaptationAndBurstRolloverAfter8s();
@@ -425,7 +426,8 @@ namespace Chibi
                 capture.PushFrames(MakePcmFrame(0, 40), 6);
                 Check("warm wake word transitions to Dinliyorum", listening.Wait(5000));
 
-                // Speak utterance 1 after wake word.
+                // Quiet consonants before the louder vowel must survive the wake-word hangover.
+                capture.PushFrames(MakePcmFrame(200, 40), 2);
                 fakeRec.SetNextPartial("", null);
                 fakeRec.SetNextFinal("yarın hava nasıl");
                 capture.PushFrames(MakePcmFrame(4200, 40), 12);
@@ -462,6 +464,7 @@ namespace Chibi
             // Verify PCM captured in Turn 1 did NOT include wake-word's 2100 amplitude audio (only 0 pre-roll + 4200 speech).
             bool wakeAudioExcluded = decodedPcms.Count == 2 && !ContainsAmplitudeNear(decodedPcms[0], 2100, 150) && ContainsAmplitudeNear(decodedPcms[0], 4200, 150);
             Check("warm mode captures ONLY speech after wake word (wake audio excluded)", wakeAudioExcluded);
+            Check("warm pre-roll keeps the soft first consonant", decodedPcms.Count > 0 && ContainsAmplitudeNear(decodedPcms[0], 200, 20));
         }
 
         private static void TestWarmSingleBreathSlicesAfterWakeWord()
@@ -711,6 +714,11 @@ namespace Chibi
                 Check("warm session emits Draft over adapted steady fan noise",
                     fanDraftEvent.Wait(5000) && fanDrafts.Count == 1 && fanDrafts[0] == "fan üstü komut");
 
+                int afterDraft = fanRec.AcceptCount;
+                fanCapture.PushFrames(fanB, 22, 3);
+                Thread.Sleep(100);
+                Check("steady fan does not reload the recognizer after a draft", fanRec.AcceptCount == afterDraft);
+
                 session.Stop();
                 fanFinished.Wait(5000);
             }
@@ -879,6 +887,38 @@ namespace Chibi
             }
 
             Check("prefix word 'mavili' does not false-trigger wake word 'Mavi'", Volatile.Read(ref listeningCount) == 0);
+        }
+
+        private static void TestWarmDelayedPrompt()
+        {
+            var capture = new FakeAudioCapture();
+            var rec = new ScriptedVoskRecognizer();
+            using (var ready = new ManualResetEventSlim())
+            using (var enter = new ManualResetEventSlim())
+            using (var release = new ManualResetEventSlim())
+            using (var listening = new ManualResetEventSlim())
+            using (var draft = new ManualResetEventSlim())
+            using (var session = new VoiceSession(null, () => capture, (pcm, text, cancel) => "tamam", () => rec, FastTiming()))
+            {
+                rec.OnAccept = delegate { enter.Set(); release.Wait(5000); };
+                rec.SetNextPartial("mavi", new VoskWordTiming("mavi", .02, .24, .99));
+                session.Status += s => {
+                    if (s.StartsWith("Hazır")) ready.Set();
+                    if (s == "Dinliyorum…") listening.Set();
+                };
+                session.Draft += s => draft.Set();
+                session.Start(true, "Mavi");
+                Check("delayed wake ready", ready.Wait(5000));
+                capture.PushFrames(MakePcmFrame(2700, 40), 8, 0);
+                Check("first wake stalls for model load", enter.Wait(3000));
+                capture.PushFrames(MakePcmFrame(0, 40), 30, 0);
+                release.Set();
+                Check("wake confirmed after backlog", listening.Wait(3000));
+                rec.SetNextPartial("", null);
+                capture.PushFrames(MakePcmFrame(3300, 40), 12, 2);
+                capture.PushFrames(MakePcmFrame(0, 40), 15, 2);
+                Check("silence before the prompt does not consume the answer window", draft.Wait(3000));
+            }
         }
 
         private static void TestWarmFalseStartReturnsToIdle()

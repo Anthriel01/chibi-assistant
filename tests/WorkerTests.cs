@@ -22,6 +22,21 @@ class WorkerTests
                 rec.GetPartialResult();
                 var result=rec.GetFinalResult();
                 if(args.Length!=0 && result.Words.Count==0) return 3;
+                if(args.Length!=0 && i==0)
+                {
+                    double first=result.Words[0].End;
+                    for(int burst=0;burst<30;burst++)
+                    {
+                        rec.Reset();
+                        rec.AcceptWaveform(speech,Math.Min(9600,speech.Length));
+                        rec.GetPartialResult();
+                    }
+                    rec.Reset();
+                    rec.AcceptWaveform(speech,speech.Length);
+                    var repeat=rec.GetFinalResult();
+                    if(repeat.Words.Count==0 || Math.Abs(repeat.Words[0].End-first)>.15) return 5;
+                    Console.WriteLine("First word stable after 30 partial resets: {0:0.00}s -> {1:0.00}s",first,repeat.Words[0].End);
+                }
                 Console.WriteLine("Turn {0} {1} words, {2} ms",i+1,result.Words.Count,sw.ElapsedMilliseconds);
                 rec.ReleaseModel();
                 if(rec.Loaded) return 4;

@@ -70,6 +70,12 @@ namespace Chibi
         public void Reset()
         {
             noiseFloor = 120.0;
+            ResetActivity();
+        }
+
+        // The same room doesn't become quiet just because a turn ended.
+        public void ResetActivity()
+        {
             energyFrames=0;
             hangoverRemaining = 0;
             wasActive = false;

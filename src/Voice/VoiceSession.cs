@@ -281,6 +281,7 @@ namespace Chibi
                 bool capturing = !warm;
                 bool speechHeardInCapture = false;
                 int captureWaitMs = 0;
+                int beforeListening = 0;
                 int captureSpeechMs = 0;
                 int captureSilenceMs = 0;
                 int captureTotalMs = 0;
@@ -340,7 +341,8 @@ namespace Chibi
                             wakePartialQuietFrames = 0;
                             ClearStream(wakeBurstPcm);
                             recognizer.Reset();
-                            recBaseSeconds = (double)totalBytesFedToRec / BytesPerSecond;
+                            // The process owns a fresh decoder per burst. In-process Vosk uses cumulative times.
+                            recBaseSeconds = remote != null ? 0 : (double)totalBytesFedToRec / BytesPerSecond;
 
                             List<byte[]> preRoll = vad.DrainPreRoll();
                             for (int i = 0; i < preRoll.Count; i++)
@@ -421,7 +423,7 @@ namespace Chibi
                                     ClearStream(wakeBurstPcm);
                                     if (tail > 0)
                                     {
-                                        recBaseSeconds = (double)totalBytesFedToRec / BytesPerSecond;
+                                        recBaseSeconds = remote != null ? 0 : (double)totalBytesFedToRec / BytesPerSecond;
                                         wakeBurstPcm.Write(overlap, 0, tail);
                                         recognizer.AcceptWaveform(overlap, tail);
                                         totalBytesFedToRec += tail;
@@ -445,7 +447,7 @@ namespace Chibi
                                 wakeBurstMs = 0;
                                 wakePartialQuietFrames = 0;
 
-                                vad.ClearPreRoll();
+                                vad.ResetActivity();
                                 ClearStream(utterancePcm);
                                 fallbackSegments.Clear();
                                 recognizer.Reset();
@@ -457,6 +459,9 @@ namespace Chibi
                                 captureSilenceMs = 0;
                                 captureTotalMs = 0;
 
+                                // Keep speech received during model loading, but don't charge old
+                                // silence against the time the user has to answer the prompt.
+                                beforeListening = queue.PendingCount;
                                 EmitStatus(gen, "Dinliyorum…");
 
                                 if (postWakeAudio != null && postWakeAudio.Length > 0)
@@ -478,6 +483,8 @@ namespace Chibi
                     else
                     {
                         // CAPTURING: either manual one-shot OR warm post-wake utterance.
+                        bool queuedBeforePrompt = beforeListening > 0;
+                        if (queuedBeforePrompt) beforeListening--;
                         if (!speechHeardInCapture)
                         {
                             if (vadRes.IsSpeechFrame)
@@ -503,7 +510,7 @@ namespace Chibi
                             }
                             else
                             {
-                                captureWaitMs += frameMs;
+                                if (!queuedBeforePrompt) captureWaitMs += frameMs;
 
                                 int noSpeechLimit = warm
                                     ? timing.PostWakeNoSpeechTimeoutMs
@@ -514,7 +521,7 @@ namespace Chibi
                                     ClearStream(utterancePcm);
                                     fallbackSegments.Clear();
                                     recognizer.Reset();
-                                    vad.Reset();
+                                    vad.ResetActivity();
 
                                     if (warm)
                                     {
@@ -574,7 +581,7 @@ namespace Chibi
 
                                     if (captureWaitMs >= noSpeechLimit)
                                     {
-                                        vad.Reset();
+                                        vad.ResetActivity();
                                         if (warm)
                                         {
                                             capturing = false;
@@ -615,6 +622,7 @@ namespace Chibi
                                     queue.Clear();
                                 }
 
+                                if (enoughSpeech) EmitStatus(gen, "Çözümleniyor…");
                                 // Don't hold two speech models during multilingual transcription.
                                 if(remote!=null) {remote.ReleaseModel();totalBytesFedToRec=0;}
 
@@ -622,7 +630,6 @@ namespace Chibi
                                 {
                                     if (enoughSpeech && !cts.IsCancellationRequested && IsCurrent(gen))
                                     {
-                                        EmitStatus(gen, "Çözümleniyor…");
                                         string finalText = DecodeUtterance(capturedPcm, fallback, cts.Token);
                                         if (!string.IsNullOrWhiteSpace(finalText) &&
                                             !cts.IsCancellationRequested &&
@@ -652,7 +659,7 @@ namespace Chibi
                                 captureSpeechMs = 0;
                                 captureSilenceMs = 0;
                                 captureTotalMs = 0;
-                                vad.Reset();
+                                vad.ResetActivity();
                                 recognizer.Reset();
                                 queue.Clear();
                                 Volatile.Write(ref ignoreIncomingFrames, 0);
@@ -847,13 +854,14 @@ namespace Chibi
                 try
                 {
                     byte[] buf = stream.GetBuffer();
-                    Array.Clear(buf, 0, buf.Length);
+                    Array.Clear(buf, 0, (int)stream.Length);
                 }
                 catch (UnauthorizedAccessException)
                 {
                 }
             }
             stream.SetLength(0);
+            if (stream.Capacity > 512 * 1024) stream.Capacity = 0;
         }
 
         private static void SafeStopAndDispose(ref IAudioCapture capture)

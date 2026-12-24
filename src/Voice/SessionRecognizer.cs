@@ -12,6 +12,7 @@ namespace Chibi
     internal sealed class SessionRecognizer : IVoskRecognizer
     {
         internal enum Op : byte { Feed=1, Segment, Partial, Final, Reset, Exit }
+        internal const byte Protocol = 0x5b; // Reset also restarts timestamps.
         readonly string exe;
         readonly CancellationToken token;
         readonly CancellationTokenRegistration stop;
@@ -40,14 +41,16 @@ namespace Chibi
                 RedirectStandardError=true
             };
             child=Process.Start(info);
+            if(token.IsCancellationRequested) Interrupt();
+            token.ThrowIfCancellationRequested();
             child.BeginErrorReadLine();
             token.ThrowIfCancellationRequested();
             reader=new BinaryReader(child.StandardOutput.BaseStream,Encoding.UTF8);
             writer=new BinaryWriter(child.StandardInput.BaseStream,Encoding.UTF8);
             // The receiver accepts a UTF-8 stream preamble before this marker.
-            writer.Write((byte)0x5a);
+            writer.Write(Protocol);
             writer.Flush();
-            if(reader.ReadByte()!=0x5a) throw new VoiceException("Yerel tanıyıcı açılamadı.");
+            if(reader.ReadByte()!=Protocol) throw new VoiceException("Yerel tanıyıcı açılamadı.");
         }
 
         public int AcceptWaveform(byte[] pcm,int count)
@@ -96,7 +99,8 @@ namespace Chibi
             if(process==null) return;
             try
             {
-                if(!token.IsCancellationRequested && writer!=null)
+                if(token.IsCancellationRequested || writer==null) Interrupt();
+                else
                 {
                     try { writer.Write((byte)Op.Exit);writer.Flush(); }
                     catch(IOException) {}

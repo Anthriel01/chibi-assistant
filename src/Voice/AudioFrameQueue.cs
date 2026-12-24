@@ -14,6 +14,7 @@ namespace Chibi
         bool stopped, overflow, canFinish, finish;
 
         internal AudioFrameQueue(int limit) { this.limit = limit; }
+        internal int PendingCount { get { lock (pending) return pending.Count; } }
 
         internal void Write(byte[] source, int length)
         {
