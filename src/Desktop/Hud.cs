@@ -371,9 +371,8 @@ namespace Chibi
                 if(old!=null) old.Dispose();
             }
             var area=Screen.FromPoint(new Point(x,y)).WorkingArea;
-            int away=orb+space/2+(int)(8*dpi),center=x-away-note.Width/2;
-            if(center-note.Width/2<area.Left+4) center=x+away+note.Width-note.Width/2;
-            caption.Place(note,center,y+note.Height/2,192,false);
+            var bounds=HudLayout.Caption(area,new Point(x,y),orb,space,(int)(8*dpi),note.Size);
+            caption.Place(note,bounds.Left+bounds.Width/2,bounds.Bottom,192,false);
         }
 
         Bitmap DrawNote(string text)

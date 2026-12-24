@@ -9,9 +9,11 @@ Son güncelleme 2026-12-24
 ## Sırada
 1. Kullanıcı özgün referansları kendisi düzeltecek. Ejderha ve kedide eski çizimlere (`guests.png`) dönüş kararı bekleniyor. Eski sayfada bu karakterler için daha az poz var.
 2. Kullanıcının kendisinin başlattığı gerçek mikrofon oturumunda farklı ses düzeylerinde uyandırma, teknik terimler ve çevre gürültüsünü değerlendir. Kullanıcının onayıyla ilk gerçek T3 iletimini kontrol et.
-3. Çoklu monitör, karışık DPI ve uzun süreli açık oturumda konum, kaynak bırakma ve ses modeli yükleme gecikmelerini ölç.
+3. Sanal ekran konumları sınandı. Farklı DPI kullanan fiziksel monitörler arasında taşıma ve tam günlük kaynak tüketimi hâlâ gerçek donanımda gözlenecek.
 
 ## Bitti
+- Durum yazısı iki yandan da taşacaksa mikrofon ve T düğmelerinin üstüne veya altına geçiyor. Dört ekran alanı, altı ölçek ve 21 konumla 504 yerleşim sınandı. Bunlar sanal koordinat testleri.
+- Görünmeyen test masaüstünde 360 sahne başlangıcı ve kesintisinden sonra GDI nesnesi sayısı 150 olarak kaldı. 64 arayüz kontrolü geçti. Mikrofon kullanmayan sıcak mod testinde 20 saniye sessizlikte 15,6 ms işlemci süresi ve sıfır nesil 0 çöp toplama ölçüldü. Bu ölçüm yalnızca ses test sürecine ait.
 - Kıvılcım’ın Küçük Nel başına konarken yön değiştirmesi giderildi. Üç ana karakterin de bekleme pozu kontrol ediliyor · 247e265.
 - Ses kuyruğu ve konuşma algılayıcısı ısındıktan sonra 90.000 sessiz kareyi aynı tamponlarla işledi. Elle bitirme, model yüklenirken gelen konuşmanın sonunu koruyor. Yerel Vosk ve Whisper, örnek kayıttaki “GitHub'a push et” ifadesini sıcak ve tek seferlik modlarda tanıdı.
 - Çıkarılmış Windows paketinde 208 poz ve 30 sahne doğrulandı. Dört başlangıç pozu ve üç ekran konumunda 197.954 oyuncu örneği geçti. Ayrı masaüstünde 61 arayüz kontrolü geçti. Nel’in toz bulutu ve baş üstünde bekleme pozu ile Mango’nun dönüşü videodan incelenerek ayarlandı.

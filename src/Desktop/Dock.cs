@@ -195,8 +195,7 @@ namespace Chibi
         void Reposition(Point pos)
         {
             Rectangle a=Screen.FromPoint(new Point(pos.X+Width/2,pos.Y)).WorkingArea;
-            Location=new Point(Math.Max(a.Left+inset,Math.Min(pos.X,a.Right-Width-inset)),
-                Math.Max(a.Top+(int)Math.Ceiling(stage.Height*1.3)+inset+4,Math.Min(pos.Y,a.Bottom-Height-inset)));
+            Location=HudLayout.Dock(pos,Size,a,inset,stage.Height);
             stage.MoveTo(new Point(Left+Width/2,Top-inset/2-2));
             if(!dragging) stage.Reset();
             PlaceHud();

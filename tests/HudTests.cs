@@ -93,8 +93,82 @@ class HudTests
     static void Open() { Click(Text.Window);Check("T opens the bar",Until(()=>IsOpen,3000)); }
     static void Shut() { Click(Get<Button>("type"));Check("T in the bar returns to compact",Until(()=>IsCompact,3000)); }
 
+    // Exercise the actual layered windows without showing the test desktop or waiting for idle timers.
+    static void SceneCycles(Process me)
+    {
+        var stage=Get<Theatre>("stage");
+        int height=stage.Height;
+        var original=stage.Pack;
+        int gdi=0,user=0,count=0;
+        bool clean=true;
+        for(int cycle=0;cycle<4;cycle++)
+        {
+            foreach(string pack in new[]{"Kivilcim","Poyraz","Mavi"})
+            {
+                stage.Load(Path.Combine(Art.Root,pack));
+                stage.Height=pack=="Mavi" ? 148 : pack=="Kivilcim" ? 192 : 104;
+                stage.Reset();
+                foreach(Scene scene in Enum.GetValues(typeof(Scene)))
+                {
+                    stage.Play(scene);
+                    for(int tick=1;tick<10 && stage.Playing;tick++) stage.StepFrame(tick*.64);
+                    count++;
+                }
+                stage.Play(Scene.Doors);
+                stage.StepFrame(.8);
+                clean &= (stage.VisibleMask & 126)==126;
+                stage.Play(Scene.Wave);
+                clean &= stage.VisibleMask==1;
+                stage.Pause(true);
+                stage.StepRelease();
+                clean &= stage.VisibleMask==0;
+                stage.Pause(false);
+                stage.StepRelease();
+                clean &= stage.VisibleMask==1 && !stage.Playing;
+            }
+            Application.DoEvents();
+            if(cycle==0) { gdi=GetGuiResources(me.Handle,0);user=GetGuiResources(me.Handle,1); }
+        }
+        int gdi2=GetGuiResources(me.Handle,0),user2=GetGuiResources(me.Handle,1);
+        Check(count+" scene starts release guest windows on interruption and pause",clean);
+        Check("scene cycles keep GDI "+gdi+" -> "+gdi2+", USER "+user+" -> "+user2,
+            gdi>0 && user>0 && gdi2<=gdi+3 && user2<=user+3);
+        stage.Load(original);
+        stage.Height=height;
+        stage.Reset();
+        stage.StepRelease();
+    }
+
+    static void VerifyMonitorLayouts()
+    {
+        int cases=0;
+        foreach(Rectangle area in new[]{new Rectangle(0,0,1920,1040),new Rectangle(-1280,80,1280,984),
+            new Rectangle(216,-1080,1080,1040),new Rectangle(-720,-640,720,640)})
+        foreach(double scale in new[]{1.0,1.25,1.5,1.75,2.0,2.25})
+        foreach(int column in new[]{-1,0,1,2,3,4,5})
+        foreach(int row in new[]{-1,1,3})
+        {
+            int inset=(int)Math.Round(17*scale),orb=(int)Math.Round(42*scale),gap=(int)Math.Round(10*scale);
+            if(((orb+gap)&1)!=0) gap++;
+            var bar=new Size(Math.Max(270,(int)(266*scale)),(int)(36*scale));
+            var pos=new Point(area.Left+column*area.Width/4-bar.Width/2,area.Top+row*area.Height/2);
+            int hero=(int)(140*scale);
+            var origin=HudLayout.Dock(pos,bar,area,inset,hero);
+            var center=new Point(origin.X+bar.Width/2,origin.Y+bar.Height/2);
+            var buttons=new Rectangle(center.X-orb-gap/2,center.Y+orb/2-orb,2*orb+gap,orb);
+            var note=HudLayout.Caption(area,center,orb,gap,(int)(8*scale),new Size((int)(254*scale),(int)(63*scale)));
+            var full=Rectangle.Inflate(new Rectangle(origin,bar),inset,inset);
+            if(!area.Contains(full) || !area.Contains(buttons) || !area.Contains(note) || note.IntersectsWith(buttons)
+                || origin.Y-inset/2-2-hero*1.30<area.Top)
+                throw new Exception("HUD outside "+area+" at "+scale+"x, bar "+full+" buttons "+buttons+" note "+note);
+            cases++;
+        }
+        Check(cases+" monitor layouts keep controls, captions and resting hero visible",cases==504);
+    }
+
     static void Body()
     {
+        VerifyMonitorLayouts();
         Check("starts compact with the bar hidden",Until(()=>IsCompact,2000));
         Pause(120);
 
@@ -250,6 +324,7 @@ class HudTests
             int gdi2=GetGuiResources(me.Handle,0),user2=GetGuiResources(me.Handle,1);
             Check("12 round trips keep GDI "+gdi+" -> "+gdi2+", USER "+user+" -> "+user2,gdi2<=gdi+3 && user2<=user+3);
             Check("captions expire",Until(()=>!Get<System.Windows.Forms.Timer>("fade").Enabled && !Get<Sprite>("caption").Visible,8000));
+            SceneCycles(me);
             Check("no HUD timer runs at rest",!Moving && !Get<System.Windows.Forms.Timer>("taps").Enabled);
             me.Refresh();var cpu=me.TotalProcessorTime;
             var span=Stopwatch.StartNew();
