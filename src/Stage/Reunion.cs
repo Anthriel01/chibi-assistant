@@ -20,7 +20,7 @@ namespace Chibi
         {
             if(Mavi) { show(0,PerchCel,0,0,LittleSizes[7],false);return; }
             // Thinking is the seated pose that looks up in every pack.
-            show(0,Cel.Think,0,0,.88,false);
+            show(0,Cel.Think,0,0,.88,RestFlip(Cel.Think));
             show(HeadActor,At(Cel.LittleNel,6),0,HeadUp,LittleSizes[6],false);
         }
 
@@ -82,7 +82,7 @@ namespace Chibi
             double s=Side,run=(t-Shoo-.38)/.9;
             bool left=s<0;
             // Keep the child tucked right behind the hero's back so the peeking edge never floats in empty air.
-            double behind=-s*Math.Min(.24,Math.Max(.12,NearEdge-.32));
+            double behind=-s*Math.Min(.3,Math.Max(.12,NearEdge-.32));
             double shooX=t>=Shoo && t<Safe-.2
                 ? (Mavi ? s*.08*Ease((t-Shoo)/.16)*(1-Ease((t-Safe+.5)/.3)) : s*.08*Arc((t-Shoo)/.6))
                 : 0;

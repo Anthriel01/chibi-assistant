@@ -14,7 +14,7 @@ internal static class ReunionTests
     static bool Child(Cel cel) { return cel>=Cel.LittleNel && (int)cel<(int)Cel.LittleNel+8; }
     static bool Adult(Cel cel) { return cel>=Cel.Nel && (int)cel<(int)Cel.Nel+8; }
 
-    static List<Dictionary<int,Shot>> Film(Scene scene,bool mavi,double left,double right,Cel rest)
+    static List<Dictionary<int,Shot>> Film(Scene scene,bool mavi,bool pixel,double left,double right,Cel rest)
     {
         var film=new List<Dictionary<int,Shot>>();
         Dictionary<int,Shot> frame=null;
@@ -23,7 +23,7 @@ internal static class ReunionTests
             Check(!frame.ContainsKey(actor),"Actor "+actor+" drawn twice in "+scene);
             frame[actor]=new Shot{Cel=cel,X=x,Up=y,Size=size,Flip=flip};
         });
-        play.Current=scene;play.Mavi=play.FacesLeft=mavi;play.Left=left;play.Right=right;play.Rest=play.ArrivalPose=rest;
+        play.Current=scene;play.Mavi=play.FacesLeft=mavi;play.PixelArt=pixel;play.Left=left;play.Right=right;play.Rest=play.ArrivalPose=rest;
         while(true)
         {
             frame=new Dictionary<int,Shot>();
@@ -47,10 +47,10 @@ internal static class ReunionTests
         return mask;
     }
 
-    static void VerifyReunion(bool mavi,double left,double right,Cel rest)
+    static void VerifyReunion(bool mavi,bool pixel,double left,double right,Cel rest)
     {
         double side=right>=left ? 1 : -1;
-        var film=Film(Scene.Reunion,mavi,left,right,rest);
+        var film=Film(Scene.Reunion,mavi,pixel,left,right,rest);
         Check(Poses(film,Cel.Nel)==(mavi ? 255 : 255&~(1<<5)),"Wrong reunion poses");
         int stage=0;
         bool paired=false,covered=false,hadCloud=false;
@@ -90,10 +90,10 @@ internal static class ReunionTests
         Check(last.Count==1 && last[0].Cel==Cel.Sit && last[0].X==0,"Nel did not leave");
     }
 
-    static void VerifyHideaway(bool mavi,double left,double right,Cel rest)
+    static void VerifyHideaway(bool mavi,bool pixel,double left,double right,Cel rest)
     {
         double side=right>=left ? 1 : -1;
-        var film=Film(Scene.Hideaway,mavi,left,right,rest);
+        var film=Film(Scene.Hideaway,mavi,pixel,left,right,rest);
         Check(Poses(film,Cel.LittleNel)==(mavi ? 255 : 255&~(1<<4|1<<5|1<<7)),"Wrong hideaway poses");
         Check((Poses(film,Cel.Drake)&(1<<2))!=0,"Intruder was not chased away");
         bool greeted=false,hid=false,shielded=false;
@@ -205,15 +205,16 @@ internal static class ReunionTests
 
     public static void Verify()
     {
-        foreach(bool mavi in new[]{true,false})
+        foreach(var mode in new[]{new[]{1,0},new[]{0,0},new[]{0,1}})
         {
+            bool mavi=mode[0]!=0, pixel=mode[1]!=0;
             foreach(var rest in new[]{Cel.Stand,Cel.Sit,Cel.Think,Cel.Sleep})
             foreach(var left in new[]{.58,1.0,7,12})
             {
-                VerifyReunion(mavi,left,12.58-left,rest);
-                VerifyHideaway(mavi,left,12.58-left,rest);
+                VerifyReunion(mavi,pixel,left,12.58-left,rest);
+                VerifyHideaway(mavi,pixel,left,12.58-left,rest);
             }
-            VerifyIdle(mavi ? "Mavi" : "Poyraz",mavi);
+            VerifyIdle(mavi ? "Mavi" : pixel ? "Kivilcim" : "Poyraz",mavi);
         }
         Check(Scenes.Layer(Scene.Reunion,Scenes.CloudActor)>0 && Scenes.Layer(Scene.Hideaway,Scenes.HeadActor)>0 &&
             Scenes.Layer(Scene.Hideaway,1)<0 && Scenes.Layer(Scene.Doors,1)<0,"Wrong drawing order");
