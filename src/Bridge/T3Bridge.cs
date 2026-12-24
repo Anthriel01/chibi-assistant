@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -26,6 +27,9 @@ namespace Chibi
         private static readonly TimeSpan ListTimeout = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan StatusInterval = TimeSpan.FromSeconds(5);
 
+        internal const string StartArguments =
+            "thread start --json --provider claudeAgent --model claude-sonnet-5-6 --option effort=high . -";
+        private readonly Func<bool> openDesktop;
         private readonly string cliPath;
         private int sending;
 
@@ -36,13 +40,16 @@ namespace Chibi
         public List<string> ProjectFolders { get; private set; }
 
         public T3Bridge()
-            : this(null)
+            : this(null, T3Desktop.OpenIfNeeded)
         {
         }
 
         /// <param name="cliPath">Full path of the t3 launcher, or null to find the installed one.</param>
-        public T3Bridge(string cliPath)
+        public T3Bridge(string cliPath) : this(cliPath, () => false) { }
+
+        internal T3Bridge(string cliPath, Func<bool> openDesktop)
         {
+            this.openDesktop = openDesktop;
             this.cliPath = cliPath;
             string home = Environment.GetEnvironmentVariable("T3CODE_HOME");
             if (string.IsNullOrWhiteSpace(home))
@@ -50,22 +57,68 @@ namespace Chibi
             ProjectFolders = new List<string> { Path.Combine(home, "scratch") };
         }
 
-        // Queue only. Responses and notifications belong to T3 Code.
-        public async Task QueueAsync(string threadId,string message,CancellationToken cancel)
+        // Only a read-only probe may be repeated. Never retry a start/send after handoff.
+        public Task StartAsync(string folder, string message, CancellationToken cancel)
         {
-            if(!ThreadId.IsMatch(threadId ?? "")) throw new T3BridgeException("T3 sohbetini seç.",false);
-            if(string.IsNullOrWhiteSpace(message) || message.Length>MaxMessageLength)
-                throw new T3BridgeException("Mesaj uzunluğunu kontrol et.",false);
-            if(Interlocked.CompareExchange(ref sending,1,0)!=0)
-                throw new T3BridgeException("Bir mesaj zaten gönderiliyor.",false);
+            return Task.Run(() => DeliverAsync(null, folder, message, cancel), cancel);
+        }
+
+        public Task QueueAsync(string threadId, string message, CancellationToken cancel)
+        {
+            if (!ThreadId.IsMatch(threadId ?? "")) throw new T3BridgeException("T3 sohbetini seç.", false);
+            return Task.Run(() => DeliverAsync(threadId, null, message, cancel), cancel);
+        }
+
+        private async Task DeliverAsync(string id, string folder, string message, CancellationToken cancel)
+        {
+            if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength)
+                throw new T3BridgeException("Mesaj uzunluğunu kontrol et.", false);
+            if (Interlocked.CompareExchange(ref sending, 1, 0) != 0)
+                throw new T3BridgeException("Bir mesaj zaten gönderiliyor.", false);
             try
             {
-                string cli=RequireCli();
-                var result=await T3Cli.RunAsync(cli,"thread send --json "+threadId+" -",message,
-                    Path.GetDirectoryName(cli),TimeSpan.FromSeconds(30),cancel).ConfigureAwait(false);
-                if(result.ExitCode!=0) throw Failure(result,true);
+                cancel.ThrowIfCancellationRequested();
+                bool opening = openDesktop();
+                if (opening) await WaitUntilReady(folder ?? ProjectFolders[0], cancel).ConfigureAwait(false);
+                string cli = RequireCli();
+                if (id == null && !IsLocalFolder(folder))
+                    throw new T3BridgeException("T3 proje klasörü bulunamadı. Taslak gönderilmedi.", false);
+                string args = id == null ? StartArguments : "thread send --json " + id + " -";
+                var result = await T3Cli.RunAsync(cli, args, message, folder ?? Path.GetDirectoryName(cli),
+                    TimeSpan.FromSeconds(30), cancel).ConfigureAwait(false);
+                if (result.ExitCode != 0) throw Failure(result, true);
+                if (id == null)
+                {
+                    var receipt = Parse(result.Output) as IDictionary<string, object>;
+                    if (receipt == null || !ThreadId.IsMatch(Text(receipt, "threadId"))) throw Unexpected(true);
+                }
             }
-            finally { Interlocked.Exchange(ref sending,0); }
+            finally { Interlocked.Exchange(ref sending, 0); }
+        }
+
+        private async Task WaitUntilReady(string folder, CancellationToken cancel)
+        {
+            var elapsed = Stopwatch.StartNew();
+            var timeout = TimeSpan.FromSeconds(45);
+            while (elapsed.Elapsed < timeout)
+            {
+                cancel.ThrowIfCancellationRequested();
+                string cli = cliPath ?? T3Cli.Find();
+                if (cli != null && File.Exists(cli) && IsLocalFolder(folder))
+                {
+                    try
+                    {
+                        var probe = await T3Cli.RunAsync(cli, "thread list --json", null, folder,
+                            TimeSpan.FromSeconds(5), cancel).ConfigureAwait(false);
+                        if (probe.ExitCode == 0) return;
+                        if (!Has(probe.Error, "No running T3 Code server") &&
+                            !Has(probe.Error, "Could not reach the T3 Code server")) throw Failure(probe, false);
+                    }
+                    catch (TimeoutException) { } // The server may still be starting.
+                }
+                await Task.Delay(650, cancel).ConfigureAwait(false);
+            }
+            throw new T3BridgeException("T3 Code hazır olmadı. Taslak gönderilmedi.", false);
         }
 
         /// <summary>
@@ -208,6 +261,8 @@ namespace Chibi
         {
             string error = result.Error ?? "";
             // These are raised before the message is handed over.
+            if (Has(error, "No T3 Code project matches"))
+                return new T3BridgeException("Klasör T3 Code’da kayıtlı değil. Başka bir proje seç.", false);
             if (Has(error, "No running T3 Code server"))
                 return new T3BridgeException("T3 Code çalışmıyor. Uygulamayı açıp tekrar deneyin.", false);
             if (Has(error, "T3 Code has moved or been removed"))

@@ -9,7 +9,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Chibi;
 
-// Runs the real desktop shell with a silent capture and a t3 path that does not exist.
+// Runs the real desktop shell with a silent capture and an isolated fake t3 path.
 class HudTests
 {
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
@@ -401,6 +401,19 @@ class HudTests
         Check("early Enter is held for review",!Get<bool>("sending") && Input.Text.Length>0 && Get<string>("notice")=="Yeni metni gözden geçir");
         Pause(800);Key(Input,Keys.Enter);
         Check("failed send restores the draft",Until(()=>!Get<bool>("sending") && Input.Text=="GitHub'a push et" && !string.IsNullOrEmpty(Get<string>("notice")),4000));
+        // Only our test stub is reachable. Exercise the real Enter and button routes.
+        string sandbox=Path.GetDirectoryName(Get<string>("settings"));
+        string calls=Path.Combine(sandbox,"calls");
+        File.WriteAllText(Path.Combine(sandbox,"missing.cmd"),
+            "@echo off\r\nmore >nul\r\necho %*>>\"%~dp0calls\"\r\necho {\"threadId\":\"stub\"}\r\n");
+        Pause(800);
+        Key(Input,Keys.Enter);
+        Check("approved dictation starts a new chat",Until(()=>!Get<bool>("sending") && Input.TextLength==0,4000));
+        Input.Text="typed";
+        Click(Get<Button>("send"));
+        Check("typed draft starts another chat",Until(()=>!Get<bool>("sending") && Input.TextLength==0,4000));
+        Check("both approvals use new Sonnet High threads",File.ReadAllLines(calls).SequenceEqual(
+            new[]{T3Bridge.StartArguments,T3Bridge.StartArguments}));
         Shut();
 
         // A click after speaking keeps the recording instead of throwing it away.
@@ -517,9 +530,12 @@ class HudTests
                 timing.EndSilenceMs=400;timing.ManualEndSilenceMs=1200;
                 var session=new VoiceSession(null,()=>new SilentCapture(),(pcm,text,stop)=>"GitHub'a push et",()=>new Deaf(),timing);
                 var link=new T3Bridge(Path.Combine(folder,"missing.cmd"));
+                link.ProjectFolders[0]=Directory.CreateDirectory(Path.Combine(folder,"scratch")).FullName;
                 string projects=Path.Combine(folder,"projects.txt");
                 File.WriteAllLines(projects,new[]{folder,folder.ToUpperInvariant(),"relative",@"\\server\share",""});
                 dock=new Dock(session,link,destination);
+                Check("old destination cannot silently receive a new draft", Get<string>("target")==null &&
+                    Get<string>("newFolder")==link.ProjectFolders[0]);
                 Check("only unique local projects restored",link.ProjectFolders.Count==2 && link.ProjectFolders[1]==folder);
                 string another=Path.Combine(folder,"ikinci proje");
                 dock.RememberFolder(another);

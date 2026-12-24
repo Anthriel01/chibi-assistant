@@ -12,6 +12,8 @@ Son güncelleme 2026-12-24
 3. Sanal ekran konumları sınandı. Farklı DPI kullanan fiziksel monitörler arasında taşıma ve tam günlük kaynak tüketimi hâlâ gerçek donanımda gözlenecek.
 
 ## Bitti
+- Onaylı her taslak varsayılan olarak Scratch içinde Sonnet 5.6 High ile yeni sohbet başlatır. T3 kapalıysa Windows uygulaması açılır ve teslimden önce salt okunur sorguyla hazır olması beklenir. Sağ tıktan tek gönderimlik eski sohbet seçilebilir. Eski hedef dosyası artık okunmaz.
+- Yedi test paketi ve 94 arayüz kontrolü geçti. Sahte T3 ile gecikmeli açılış, iptal, iki ayrı taslak ve belirsiz teslim sınandı. Kurulu T3 ile salt okunur liste ve boş giriş reddi doğrulandı. Açık T3 oturumu kapatılmadı. Gerçek kapalıdan açılış ve ilk Sonnet sohbeti kullanıcı gönderimiyle doğrulanacak.
 - Bildirim alanında ayrı mikrofon ve italik T var. Bar gizlenince mikrofon duruyor, taslak ve karakter kalıyor. Barın konumu, görünürlüğü ve sabitleme tercihi yerelde hatırlanıyor. Sabitleme kapalıyken yeni konukların diğer uygulamaların önüne çıkmaması ayrı bir pencereyle sınandı.
 - Önceki AGY ayarı artık okunmuyor. Bulut için her oturumda ayrı onay gerekiyor. Örnek kayıtta yerel Whisper yaklaşık 1,7 saniyede “GitHub'a push et” ifadesini çözdü. Fiziksel mikrofon kullanılmadı.
 - Kapı geçişleri koyu kemere, yansımalar aynanın camına göre ayarlandı. Neon üç ana karakteri iki yönde izledi. Yedi sahnelik tekrarda Windows çizim tamponu değişimleri 722’den 157’ye indi. 105 yakınlaştırma adımında altı tampon kullanıldı. 66 arayüz kontrolü geçti · d617b19.

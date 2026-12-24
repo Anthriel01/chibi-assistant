@@ -18,9 +18,10 @@ namespace Chibi
         readonly string settings;
         static readonly string DefaultSettings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ChibiAssistant","destination.txt");
-        string target,title;
+        string target,title,newFolder;
+        readonly ToolStripMenuItem existing=new ToolStripMenuItem("Bu kez mevcut sohbete gönder");
         bool sending,listing,uncertain;
-        string TargetHint { get { return string.IsNullOrEmpty(target) ? "Menüden T3 sohbetini seç" : "Enter  →  "+title; } }
+        string TargetHint { get { return target==null ? "Yeni sohbet · Sonnet 5.6 High · "+ProjectName(newFolder) : "Bu kez  →  "+title; } }
 
         void InitTarget()
         {
@@ -31,18 +32,42 @@ namespace Chibi
             }
             catch(IOException) {}
             catch(UnauthorizedAccessException) {}
-            try
+            // A previous version stored a thread id. Never route a new draft there implicitly.
+            newFolder=bridge.ProjectFolders[0];
+            targets.DropDownItems.Add("Yeni sohbet");
+            targets.DropDownOpening+=delegate { BuildTargets(); };
+            existing.DropDownItems.Add("Sohbetler…");
+            existing.DropDownOpening+=delegate { RefreshTargets(); };
+        }
+
+        string ProjectName(string path)
+        {
+            return path==bridge.ProjectFolders[0] ? "Scratch" : Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar));
+        }
+
+        void BuildTargets()
+        {
+            targets.DropDownItems.Clear();
+            targets.DropDownItems.Add(new ToolStripMenuItem("Yeni sohbet · Sonnet 5.6 High") {Enabled=false});
+            foreach(string path in bridge.ProjectFolders)
             {
-                if(File.Exists(settings))
-                {
-                    var lines=File.ReadAllLines(settings);
-                    if(lines.Length==2) {target=lines[0];title=lines[1];}
-                }
+                string folder=path;
+                var item=new ToolStripMenuItem(ProjectName(folder).Replace("&","&&")) {
+                    Checked=target==null && folder==newFolder,ToolTipText=folder
+                };
+                item.Click+=delegate {
+                    newFolder=folder;
+                    target=title=null;
+                    Badge(TargetHint);
+                };
+                targets.DropDownItems.Add(item);
             }
-            catch(IOException) {}
-            catch(UnauthorizedAccessException) {}
-            targets.DropDownItems.Add("Sohbetler…");
-            targets.DropDownOpening+=delegate { RefreshTargets(); };
+            targets.DropDownItems.Add("Proje klasörü ekle…",null,delegate {
+                using(var pick=new FolderBrowserDialog {Description="T3 proje klasörü",ShowNewFolderButton=false})
+                    if(pick.ShowDialog(this)==DialogResult.OK) RememberFolder(pick.SelectedPath);
+            });
+            targets.DropDownItems.Add(new ToolStripSeparator());
+            targets.DropDownItems.Add(existing);
         }
 
         string FoldersFile { get { return Path.Combine(Path.GetDirectoryName(settings),"projects.txt"); } }
@@ -65,7 +90,7 @@ namespace Chibi
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(settings));
                 File.WriteAllLines(FoldersFile,bridge.ProjectFolders.GetRange(1,bridge.ProjectFolders.Count-1));
-                Badge("T3 sohbetini seç");
+                Badge("Klasör eklendi · Menüden projeyi seç");
             }
             catch(IOException) { Badge("Klasör yalnızca bu oturumda geçerli"); }
             catch(UnauthorizedAccessException) { Badge("Klasör yalnızca bu oturumda geçerli"); }
@@ -107,7 +132,8 @@ namespace Chibi
             {
                 var items=await bridge.ListAsync(lifetime.Token);
                 if(IsDisposed) return;
-                targets.DropDownItems.Clear();
+                existing.DropDownItems.Clear();
+                if(items.Count==0) existing.DropDownItems.Add("Sohbet bulunamadı");
                 foreach(var pair in items)
                 {
                     string id=pair.Key, name=pair.Value;
@@ -115,36 +141,20 @@ namespace Chibi
                     var item=new ToolStripMenuItem(label.Replace("&","&&")) {Checked=id==target,ToolTipText=name};
                     item.Click+=delegate {
                         target=id;title=name;
-                        Badge("Hedef   ·   "+name);
-                        try
-                        {
-                            Directory.CreateDirectory(Path.GetDirectoryName(settings));
-                            File.WriteAllLines(settings,new[]{id,name});
-                        }
-                        catch(IOException) {Badge("Seçim bu oturumda geçerli");}
-                        catch(UnauthorizedAccessException) {Badge("Seçim bu oturumda geçerli");}
+                        Badge(TargetHint);
                         input.Focus();
                     };
-                    targets.DropDownItems.Add(item);
+                    existing.DropDownItems.Add(item);
                 }
             }
             catch(Exception ex)
             {
                 if(IsDisposed) return;
-                targets.DropDownItems.Clear();
-                targets.DropDownItems.Add("T3 bağlantısını kontrol et");
+                existing.DropDownItems.Clear();
+                existing.DropDownItems.Add("T3 bağlantısını kontrol et");
                 Badge(ex.Message);
             }
             finally { listing=false; }
-            if(IsDisposed) return;
-            targets.DropDownItems.Add("Proje klasörü ekle…",null,delegate {
-                using(var pick=new FolderBrowserDialog {Description="T3 proje klasörü",ShowNewFolderButton=false})
-                    if(pick.ShowDialog(this)==DialogResult.OK)
-                    {
-                        RememberFolder(pick.SelectedPath);
-                        RefreshTargets();
-                    }
-            });
         }
 
         async void Submit()
@@ -158,19 +168,17 @@ namespace Chibi
                 hint.Show("Önce T3’ü kontrol et. Yeniden göndermek için tekrar onayla.",this,0,-35,5000);
                 return;
             }
-            if(string.IsNullOrEmpty(target))
-            {
-                menu.Show(this,new System.Drawing.Point(0,0),ToolStripDropDownDirection.AboveLeft);
-                targets.ShowDropDown();return;
-            }
-            // Freeze text and destination in the same UI event. No response window, retries or polling.
-            string text=input.Text, id=target;
+            // Freeze both the destination and approved text before starting the desktop.
+            string text=input.Text, id=target, folder=newFolder;
+            targets.Enabled=false;
             sending=true;send.Enabled=false;
             input.Clear();input.ClearUndo();ActiveControl=null;Badge("Gönderiliyor…");
             try
             {
-                await bridge.QueueAsync(id,text,lifetime.Token);
-                if(!IsDisposed) Badge("T3’e iletildi");
+                if(id==null) await bridge.StartAsync(folder,text,lifetime.Token);
+                else await bridge.QueueAsync(id,text,lifetime.Token);
+                target=title=null;
+                if(!IsDisposed) Badge(id==null ? "Yeni sohbet · Sonnet 5.6 High" : "T3’e iletildi");
             }
             catch(Exception ex)
             {
@@ -188,7 +196,7 @@ namespace Chibi
             finally
             {
                 sending=false;
-                if(!IsDisposed) send.Enabled=true;
+                if(!IsDisposed) targets.Enabled=send.Enabled=true;
             }
         }
     }

@@ -27,7 +27,7 @@ if($LASTEXITCODE){throw 'Art packaging failed'}
 @'
 Chibi Assistant · Windows x64
 Arşivi bir klasöre çıkar. Asistan.exe uygulamasını başlat.
-Mavi'ye sağ tıkla ve T3 sohbetini seç. Saatin yanındaki T yazı alanını açar. Enter gönderir.
+Saatin yanındaki T ile yaz, Enter ile onayla. T3 Code kapalıysa açılır. Her taslak Scratch içinde Sonnet 5.6 High ile yeni bir sohbet başlatır.
 Mikrofon ve T simgeleri görünmüyorsa bildirim alanındaki ^ menüsüne bak.
 Sağ tıklayarak barı gizleyebilir, karakterin altına taşıyabilir veya sabitlemeyi kaldırabilirsin.
 Her açılışta ses bu bilgisayarda çözümlenir. AGY'yi ayrıca seçip onaylarsan dikte sesi Google'a gider.

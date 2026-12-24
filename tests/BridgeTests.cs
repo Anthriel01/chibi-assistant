@@ -54,6 +54,7 @@ namespace Chibi
                 Check("long message", Error(() => Send("echo", big + "x")).Message.Contains("çok uzun"));
                 Check("missing cli", Error(() => new T3Bridge(Path.Combine(root, "none.cmd"))
                     .SendAsync("echo", "x", null, CancellationToken.None).GetAwaiter().GetResult()).Message.Contains("bulunamadı"));
+                NewThreadTest(cli);
                 CancelTest();
                 StatusTest();
                 ListTest();
@@ -66,6 +67,44 @@ namespace Chibi
             }
             Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
             return failures == 0 ? 0 : 1;
+        }
+
+        private static void NewThreadTest(string cli)
+        {
+            string project = Directory.CreateDirectory(Path.Combine(root, "new & özel")).FullName;
+            int opens = 0;
+            var desktop = new T3Bridge(cli, () => ++opens == 1);
+            Action send = () => desktop.StartAsync(project, Message, CancellationToken.None).GetAwaiter().GetResult();
+            string probes = Path.Combine(project, "probes"), starts = Path.Combine(project, "starts");
+            send();
+            Check("cold launch waits for the server before handing off once",
+                opens == 1 && File.ReadAllText(probes) == "pp" && File.ReadAllText(starts) == "s");
+            send();
+            Check("second draft starts another Sonnet 5.6 High thread without a warm probe",
+                opens == 2 && File.ReadAllText(probes) == "pp" && File.ReadAllText(starts) == "ss");
+            File.WriteAllText(Path.Combine(project, "lost"), "");
+            var lost = Error(send) as T3BridgeException;
+            Check("no retry after lost launch receipt", lost != null && lost.MayHaveBeenDelivered
+                && File.ReadAllText(starts) == "sss");
+            File.WriteAllText(Path.Combine(project, "invalid"), "");
+            var invalid = Error(send) as T3BridgeException;
+            Check("missing thread id is uncertain", invalid != null && invalid.MayHaveBeenDelivered
+                && File.ReadAllText(starts) == "ssss");
+            var cancelled = new T3Bridge(cli, () => true);
+            using (var token = new CancellationTokenSource())
+            {
+                File.Delete(probes);
+                var pending = cancelled.StartAsync(project, Message, token.Token);
+                Check("first readiness check", SpinWait.SpinUntil(() => File.Exists(probes), 5000));
+                token.Cancel();
+                Check("cancelling startup never sends", Error(() => pending.GetAwaiter().GetResult())
+                    is OperationCanceledException && File.ReadAllText(starts) == "ssss");
+            }
+            var missing = Error(() => desktop.StartAsync(Path.Combine(root, "missing"), Message,
+                CancellationToken.None).GetAwaiter().GetResult()) as T3BridgeException;
+            Check("missing project cannot silently fall back", missing != null && !missing.MayHaveBeenDelivered);
+            Check("empty draft cannot open desktop", Error(() => desktop.StartAsync(project, " ",
+                CancellationToken.None).GetAwaiter().GetResult()) is T3BridgeException && opens == 5);
         }
 
         private static void CancelTest()
@@ -115,6 +154,28 @@ namespace Chibi
             var utf8 = new UTF8Encoding(false);
             Stream stdout = Console.OpenStandardOutput();
             Action<string> print = s => { byte[] b = utf8.GetBytes(s); stdout.Write(b, 0, b.Length); };
+            if (Path.GetFileName(Environment.CurrentDirectory) == "new & özel")
+            {
+                string draft = new StreamReader(Console.OpenStandardInput(), utf8, true).ReadToEnd();
+                if (string.Join(" ", args) == "thread list --json" && draft == "")
+                {
+                    File.AppendAllText("probes", "p");
+                    if (File.ReadAllText("probes") == "p")
+                    {
+                        Console.Error.WriteLine("No running T3 Code server uses test.");
+                        return 1;
+                    }
+                    print("[]");
+                    return 0;
+                }
+                if (string.Join(" ", args) != "thread start --json --provider claudeAgent --model claude-sonnet-5-6 --option effort=high . -"
+                    || draft != Message) return 99;
+                File.AppendAllText("starts", "s");
+                if (File.Exists("invalid")) { print("{}"); return 0; }
+                if (File.Exists("lost")) { Console.Error.WriteLine("Could not reach the T3 Code server"); return 1; }
+                print("{\"threadId\":\"" + Guid.NewGuid() + "\",\"runId\":\"r\"}");
+                return 0;
+            }
             if (args[1] == "list")
             {
                 if (Path.GetFileName(Environment.CurrentDirectory) == "none")
@@ -180,6 +241,9 @@ namespace Chibi
             T3CliResult empty = T3Cli.RunAsync(cli, "thread send --wait --json chibi-smoke-no-such-thread -", "",
                 Path.GetDirectoryName(cli), TimeSpan.FromSeconds(30), CancellationToken.None).GetAwaiter().GetResult();
             Check("send arguments and stdin accepted", empty.ExitCode == 1 && empty.Error.Contains("The message is empty."));
+            T3CliResult start = T3Cli.RunAsync(cli, T3Bridge.StartArguments, "",
+                Path.GetDirectoryName(cli), TimeSpan.FromSeconds(30), CancellationToken.None).GetAwaiter().GetResult();
+            Check("start arguments and stdin accepted", start.ExitCode == 1 && start.Error.Contains("The message is empty."));
             return failures == 0 ? 0 : 1;
         }
 

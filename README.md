@@ -1,10 +1,10 @@
 ﻿# Chibi Assistant
 
-Windows masaüstünde yaşayan Mavi, tıklamalara tepki verir ve yazdığın ya da söylediğin taslağı onayınla seçtiğin T3 Code sohbetine iletir. Yanıtı T3 Code üzerinden takip edersin.
+Windows masaüstünde yaşayan Mavi, tıklamalara tepki verir ve yazdığın ya da söylediğin taslağı onayınla T3 Code’da yeni bir sohbete iletir. Yanıtı T3 Code üzerinden takip edersin.
 
 ## Başlat
 
-Windows x64, .NET Framework 4.8 ve Windows PowerShell gerekir. Mesaj göndermek için T3 Code açık olmalı ve `t3` komutu kurulu olmalı. İlk ses kurulumunda internet bağlantısı, `curl.exe` ve Whisper için Visual C++ x64 çalışma zamanı gerekir.
+Windows x64, .NET Framework 4.8 ve Windows PowerShell gerekir. Mesaj göndermek için T3 Code masaüstü uygulaması ve `t3` komutu kurulu olmalı. Claude hesabında Sonnet 5.6 erişimi gerekir. İlk ses kurulumunda internet bağlantısı, `curl.exe` ve Whisper için Visual C++ x64 çalışma zamanı gerekir.
 
 Proje kökünde tam kurulumu çalıştır. Bu adım Vosk, Türkçe uyandırma modeli ve çok dilli Whisper small Q5 dosyalarını indirir, dosya özetlerini doğrular ve testlerden sonra uygulamayı açar.
 
@@ -16,7 +16,7 @@ Ses dosyalarını indirmeden başlamak için yalnızca `-Run` kullan. Sonraki a�
 
 ## Kullanım
 
-1. Mavi'ye sağ tıkla ve **T3 sohbeti** menüsünden hedefi seç. Gerekirse **Proje klasörü ekle…** ile projenin sohbetlerini listele. Hedef ve ek klasörler yalnızca bu bilgisayarda hatırlanır.
+1. Her onaylı taslak **Scratch** içinde **Claude Sonnet 5.6 High** ile ayrı bir sohbet başlatır. T3 Code kapalıysa asistan standart Windows kurulumunu açar. Başka bir proje için sağ tıkla ve **T3 sohbeti** menüsünden klasörü seç. **Bu kez mevcut sohbete gönder** yalnızca bir gönderim için o sohbetin modelini kullanır.
 2. Mikrofon ve **_T_** saatin yanındaki bildirim alanında. Windows simgeleri gizlediyse **^** menüsünden saatin yanına sürükle. **_T_** yazı çubuğunu tüplü televizyon geçişiyle açar. Tekrar **_T_** ile taslağı koruyarak küçült.
 3. Mikrofona **tek tık** sıcak modu açar. “Mavi” diye seslenip konuş. **Çift tık** bir kez dinler. Konuştuktan sonra düğmeye tekrar basınca kayıt biter ve metne dönüşür. 2,5 saniye sessizlik de kaydı bitirir. Henüz konuşmadıysan ya da metin çözülürken **X** her şeyi iptal eder. Yazı çubuğu dinlerken kapalı kalır. Taslak hazır olunca T üzerinde küçük bir nokta belirir.
 4. Taslağı **_T_** ile kontrol et. **Enter** veya gönder simgesi metni arka planda iletir. Çubuk açıldığında ve yeni dikte geldiğinde gönderim 750 ms bekler. **Esc** açık çubuğu ve etkin mikrofonu kapatır. Teslim belirsizse yeniden göndermeden önce T3 sohbetini kontrol et.
@@ -79,7 +79,7 @@ Derlemeden sonra `.\scripts\package.ps1` ile `dist/` altında bir Windows x64 ar
 
 - Beklerken sürekli kare çizilmez. Hareket sırasında eklemli parçalar doğrudan ekran boyutunda çizilir. Kare önbelleği 16 öğe ile sınırlıdır. Sahne bittikten 12 saniye sonra ek kaynaklar bırakılır.
 - Sıcak mod sessizlikte hafif bir ses algılayıcı çalıştırır. Vosk gerektiğinde ayrı süreçte başlar. Whisper yalnızca dikte çözümlenirken çalışır.
-- Seçili sohbet bilgisi `%LOCALAPPDATA%\ChibiAssistant\destination.txt` içinde tutulur. Onaylanan metin T3'e standart girdiden iletilir. Otomatik tekrar yapılmaz.
+- Ek proje klasörleri `%LOCALAPPDATA%\ChibiAssistant\projects.txt` içinde tutulur. Her açılışta yeni sohbet hedefi Scratch olur. Onaylanan metin T3'e standart girdiden iletilir. Otomatik tekrar yapılmaz.
 - `ref/` ve `build/` yereldir. Kişisel görselleri bu dizinlerde tut. Paylaşılan paketler için ayrılan `assets/` Git tarafından izlenir.
 
 [Ses modülü](docs/Voice.md) · [T3 bağlantısı](docs/T3.md) · [İlerleme ve test sonuçları](docs/PROGRESS.md)
