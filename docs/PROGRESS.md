@@ -1,17 +1,20 @@
 ﻿# Chibi Assistant ilerleme kaydı
-Son güncelleme 2026-12-23 21:15 · Claude oturumu
+Son güncelleme 2026-12-24
 
 ## Şu an
-- Ses, sahne akıcılığı, başlatıcı ve ikon tamam. Uygulama temiz sürümden derlendi ve mikrofon kapalı başlar.
-- Çalışma klasöründe commitlenmemiş, önceki oturumdan yarım kalan bir düello çalışması var: `assets/dante.png`, `Dock.cs`, `Art.cs`, `Theatre.cs`, `Visits.cs`, `package.ps1`, `import-guest.ps1`. `AtlasTests` bu sayfanın 01 karesinde hata veriyor. `tests/SceneReel.cs` (kare ve video inceleme aracı) `Scenes.DuelStyles` alanına bağlı olduğu için o da commitlenmedi.
+- Beş düello tarzı ve sekiz pozlu Geralt paketi etkin. Giriş, çıkış ve işaretler iki yönde çalışıyor. Menüden doğrudan tarz seçilebiliyor.
+- Ek T3 proje klasörleri bu bilgisayarda saklanıyor. Ses çözücü tercihi korundu. Başlangıçta mikrofon kapalı.
 
 ## Sırada
 1. Kullanıcı özgün referansları kendisi düzeltecek. Ejderha ve kedide eski çizimlere (`guests.png`) dönüş kararı bekleniyor. Eski sayfada bu karakterler için daha az poz var.
 2. Kullanıcının kendisinin başlattığı gerçek mikrofon oturumunda farklı ses düzeylerinde uyandırma, teknik terimler ve çevre gürültüsünü değerlendir. Kullanıcının onayıyla ilk gerçek T3 iletimini kontrol et.
 3. Çoklu monitör, karışık DPI ve uzun süreli açık oturumda konum, kaynak bırakma ve ses modeli yükleme gecikmelerini ölç.
-4. İsteğe bağlı yerel işaret karakteri için farklı stil paketlerini destekle. Mevcut eklemler tek tam boy referansa göre ayarlı.
 
 ## Bitti
+- T3 klasörlerinin hedef sohbetten ayrı saklanması ve yinelenen yolların elenmesi · b84f350.
+- Geralt’ın beş işareti artık aynı şeffaf çizim paketini kullanıyor. Özel fotoğraf işleme ve yerel eklem bağımlılığı kaldırıldı. Igni avuçtan şekere uzanıyor, Yrden hayaleti yüzün uzağında beliriyor, Quen topu Mavi’nin üstünden sektiriyor.
+- Dante’nin beş tarzında bakış, ayak kayması, boy oranı, kılıç teması, son hamlede sıçrama ve menü sırası iki yönde test ediliyor. Kılıç ucu dolu köşeye değebildiği için arka plan kontrolü kenar ve köşe alanlarını tarıyor. 152 poz kontrol edildi.
+- Neon, beş işareti ve kapıları her iki yönde, kedi, tavşan, kuzgun, ejderha ve tilkiyi bir yönde video olarak inceledi. Sonrasında inişler, kapıların açılıp kapanması, son sıradaki takip aralığı ve kuzgunun inişi düzeltildi.
 - İsteğe bağlı AGY dikte çözücüsü, konuşma sonrası tıklamayla bitirme, 90 sn sınır · 79e3e07. Aynı 8 insan kaydında kelime hatası %15'ten %2'ye indi, yanıt yaklaşık 10 sn. Yalnızca kayıtlarla denendi, gerçek mikrofon açılmadı.
 - `Asistan.exe` başlatıcısı ve Başlat menüsü kısayolu · 788367d. İkon Mavi'nin mevcut çiziminden üretilir.
 - Bakış yönleri, konuk boyutları, giriş ve çıkışlar, sıçrama süreleri · 8bdea30, 2a644f0 ve son commit. Neon ve Carbon sahneleri video olarak izledi. Tıklama tepkileri tek poz kuralını korur.
@@ -27,11 +30,16 @@ Son güncelleme 2026-12-23 21:15 · Claude oturumu
 - Temiz dağıtım paketi ve paket içeriği denetimi tamamlandı. Kişisel referanslar olmadan sahne testleri geçti.
 
 ## Bilinen sınırlar
-- Yerel tam boy işaret karakteri oluşturulan yeni bir çizim yerine sağlanan referansın hareketli parçalarını kullanıyor. Dağıtımda bu özel dosya bulunmadığından büyüleri tavşan yapıyor.
-- Gerçek ses doğruluğu mikrofona ve aksana göre değişir. Gönderim öncesinde taslağı incele. Ek proje klasörleri uygulama kapanınca unutuluyor.
+- İlk dört düello tarzında ayrı yürüme çizimleri yok. Gerçek ses doğruluğu mikrofona ve aksana göre değişir. Gönderim öncesinde taslağı incele.
 
 ## Çalıştırma
 - Yeniden derlemeden önce açık uygulamayı bildirim alanından kapat. İlk kurulumda `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Voice -Test -Run` çalıştır. Sonraki testlerde `-Voice` atlanabilir.
 - Arayüz testleri ayrı bir masaüstünde çalışır. `StageTests.exe --windows` ekranda sahne açtığı için normal kontrollerde kullanma.
 - Dağıtım için derlemeden sonra `.\scripts\package.ps1` çalıştır. Yalnızca oluşturulan ZIP dosyasını paylaş.
+- Hareketi masaüstü kaydı almadan incelemek için uygulamayı derledikten sonra aşağıdaki komutları kullan. Video için PATH üzerinde FFmpeg gerekir. `--film 30` kaldırıldığında iki yönün örnek karelerini içeren PNG sayfaları çıkar.
+
+```powershell
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /platform:x64 /r:System.Drawing.dll /out:build\SceneReel.exe src\Stage\Art.cs src\Stage\Puppet.cs src\Stage\Scenes.cs src\Stage\Signs.cs src\Stage\Visits.cs tests\SceneReel.cs
+.\build\SceneReel.exe --scene Duel,Pizza,Signs,Doors --film 30 --out build\review
+```
 

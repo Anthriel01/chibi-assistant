@@ -16,14 +16,16 @@ Ses dosyalarını indirmeden başlamak için yalnızca `-Run` kullan. Sonraki a�
 
 ## Kullanım
 
-1. Mavi'ye sağ tıkla ve **T3 sohbeti** menüsünden hedefi seç. Gerekirse **Proje klasörü ekle…** ile projenin sohbetlerini listele. Hedef yerel olarak kaydedilir. Ek klasörler oturum boyunca hatırlanır.
+1. Mavi'ye sağ tıkla ve **T3 sohbeti** menüsünden hedefi seç. Gerekirse **Proje klasörü ekle…** ile projenin sohbetlerini listele. Hedef ve ek klasörler yalnızca bu bilgisayarda hatırlanır.
 2. İki yuvarlak düğmeden **_T_** yazı çubuğunu tüplü televizyon geçişiyle açar. Tekrar **_T_** ile taslağı koruyarak küçült.
 3. Mikrofona **tek tık** sıcak modu açar. “Mavi” diye seslenip konuş. **Çift tık** bir kez dinler. Konuştuktan sonra düğmeye tekrar basınca kayıt biter ve metne dönüşür. 2,5 saniye sessizlik de kaydı bitirir. Henüz konuşmadıysan ya da metin çözülürken **X** her şeyi iptal eder. Yazı çubuğu dinlerken kapalı kalır. Taslak hazır olunca T üzerinde küçük bir nokta belirir.
 4. Taslağı **_T_** ile kontrol et. **Enter** veya gönder simgesi metni arka planda iletir. Çubuk açıldığında ve yeni dikte geldiğinde gönderim 750 ms bekler. **Esc** açık çubuğu ve etkin mikrofonu kapatır. Teslim belirsizse yeniden göndermeden önce T3 sohbetini kontrol et.
 
 Dikte Türkçedir ve İngilizce yazılım terimlerini tanır. **Ses çözücü** menüsünde iki seçenek var. **Bu bilgisayar** varsayılandır ve sesi yerelde çözer. **AGY hesabım** kurulu Antigravity komut satırını kullanır. Daha doğru yazar, yaklaşık 10 saniye sürer ve uyandırma sözcüğünden sonraki kaydı Google'a gönderir. AGY yanıt vermezse yerel çözücü devreye girer. Uyandırma sözcüğü Mavi'dir ve her zaman yerelde algılanır. Mikrofon başlangıçta kapalıdır.
 
-Mavi'yi sürükleyerek taşı. Her tıklama tek bir tepki başlatır. Bağlantılı sahneleri beklemeden görmek için sağ tıkla ve **Sahne oynat** menüsünü aç. **Dante ile düello** dört görsel tarz arasında döner. **Dante ile pizza molası** ayrı bir sahnedir.
+Mavi'yi sürükleyerek taşı. Her tıklama tek bir tepki başlatır. Sağ tıkla ve **Sahne oynat → Dante ile düello** menüsünden Oyun, Piksel, Anime, Chibi veya Çizgi roman tarzını seç. **Sıradaki tarz** bu beşliyi sırayla dolaşır. **Dante ile pizza molası** ayrı bir sahnedir.
+
+Geralt’ın beş işaretini de **Sahne oynat** menüsünden deneyebilirsin. Aard rüzgâr estirir, Igni şeker kızartır, Quen topu sektirir, Yrden hayaleti tuzağa düşürür ve Axii Mavi’yi uyutur.
 
 İlk otomatik sahne 6–9 dakika etkileşimsiz kaldıktan sonra başlar. Sonrakiler arasında 12–18 dakika bekler. Mavi bu sırada oturur, düşünür veya uyur. Dinlenme pozu 3–5 dakikada bir değişir. Dinlenirken göz kırpma zamanlayıcısı çalışmaz.
 
@@ -51,7 +53,7 @@ Pozlar için portreyi kaldır ve 4 × 4 eşit hücreli bir `hero.png` hazırla. 
 .\build.ps1 -Test -Run
 ```
 
-Desteklenen adlar `dragon`, `rabbit`, `cat`, `raven`, `fox` ve `pizza`. İçe aktarılan dosya paylaşılan `assets/` klasörüne yazılır. Özel bir yerel karakterin işaret hareketleri yalnızca o karakterin uyumlu eklem kaynağı bulunduğunda oynatılır. Diğer kurulumlarda büyüleri tavşan yapar.
+Desteklenen adlar `dragon`, `rabbit`, `cat`, `raven`, `fox`, `pizza`, `dante` ve `geralt`. İçe aktarılan dosya paylaşılan `assets/` klasörüne yazılır. Geralt paketinde tüm pozlar sola bakar. İlk sırada duruş, iki adım ve Quen, ikinci sırada Aard, Igni, Yrden ve Axii yer alır.
 
 ### Taşınabilir paket
 

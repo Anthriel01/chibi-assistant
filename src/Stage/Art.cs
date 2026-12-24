@@ -19,8 +19,7 @@ namespace Chibi
         Dragon, Sniff, Fly, Gallop, Cat, Stalk, Leap, Ball,
         Courier, Flower, Fencer, Lunge, Shut, Open, Mirror, Ghost,
         Rival, Wind=64, Fire, Shield, Trap, Halo, Candy, Toast, Bunny,
-        Visitor, Aard, Igni, Quen, Yrden, Axii,
-        Drake=80, Hare=88, Kit=96, Raven=104, Pizza=112, Fox=120
+        Drake=80, Hare=88, Kit=96, Raven=104, Pizza=112, Fox=120, FencerHD=128, Witcher=136
     }
 
     // Frames live as small PNGs (packed by scripts/pack.ps1, or sliced here for custom folders) and are
@@ -29,9 +28,10 @@ namespace Chibi
     internal sealed class Art : IDisposable
     {
         internal const int FrameSize = 192;
-        internal static readonly string[] Guests={"dragon","rabbit","cat","raven","pizza","fox"};
-        const int Count = 128, Capacity = 16;
-        static readonly Cel[] GuestDefaults={Cel.Dragon,Cel.Bunny,Cel.Cat,Cel.Ghost,Cel.Rival,Cel.Courier};
+        internal static readonly string[] Guests={"dragon","rabbit","cat","raven","pizza","fox","dante","geralt"};
+        static readonly int Count = (int)Cel.Drake+Guests.Length*8;
+        const int Capacity = 16;
+        static readonly Cel[] GuestDefaults={Cel.Dragon,Cel.Bunny,Cel.Cat,Cel.Ghost,Cel.Rival,Cel.Courier,Cel.Rival,Cel.Bunny};
         const int Opaque = 64;
         const int MaxTracedPixels = 2560 * 2560;
         const string PackVersion = "chibi-pack-1";
@@ -57,7 +57,7 @@ namespace Chibi
                 int i = (int)cel;
                 Bitmap frame = Frame(i);
                 if (frame == null && i >= (int)Cel.Drake) frame = Frame((int)GuestDefaults[(i-(int)Cel.Drake)/8]);
-                if (frame == null && i >= (int)Cel.Visitor) frame = Frame((int)Cel.Bunny);
+                if (frame == null && i >= (int)Cel.Drake) frame = Frame((int)Cel.Bunny);
                 if (frame == null && i >= 16 && i < 32) frame = Frame(Substitute[i - 16]);
                 return frame ?? Frame(0);
             }

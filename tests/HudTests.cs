@@ -167,7 +167,7 @@ class HudTests
         Check("bar has keyboard focus",Input.Focused);
 
         Key(Input,Keys.Escape);
-        Check("Escape starts closing",Moving && !dock.Visible);
+        Check("Escape starts closing",Until(()=>Moving && !dock.Visible,1000));
         Until(()=>Get<double>("phase")<330,2000);
         Pause(20);
         if(Moving) { Thread.Sleep(320);double at=Get<double>("phase");Click(Get<Sprite>("tube"));Check("click reverses in place",Get<bool>("open") && Math.Abs(Get<double>("phase")-at)<60); }

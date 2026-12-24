@@ -29,8 +29,6 @@ namespace Chibi
         [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc,ref Info info,uint mode,out IntPtr bits,IntPtr file,uint offset);
         IntPtr dc,h,old;
         Bitmap surface;
-        VisitorRig visitor;
-        bool triedVisitor;
         Graphics g;
         readonly bool passive;
         Bitmap last;
@@ -78,7 +76,6 @@ namespace Chibi
             if(disposing)
             {
                 ReleaseSurface();
-                if(visitor!=null) {visitor.Dispose();visitor=null;}
             }
             base.Dispose(disposing);
         }
@@ -116,18 +113,6 @@ namespace Chibi
             Present(new Point(x-size.Width/2,baseline-size.Height),size);
         }
 
-        public bool Cast(Cel sign,double time,int x,int baseline,int scale,bool flip)
-        {
-            if(!triedVisitor) {visitor=VisitorRig.Load();triedVisitor=true;}
-            if(visitor==null) return false;
-            var size=new Size(scale*VisitorRig.Width/VisitorRig.Height,scale);
-            Allocate(size);
-            last=null;
-            visitor.Draw(g,size,sign,time,flip);
-            Present(new Point(x-size.Width/2,baseline-size.Height),size);
-            return true;
-        }
-
         public void Place(Bitmap frame,int x,int baseline,int scale,bool flip,bool moving=false,double angle=0)
         {
             if(Visible && !moving && last==frame && lastSize==scale && lastFlip==flip && angle==lastAngle)
@@ -150,7 +135,7 @@ namespace Chibi
                     g.RotateTransform((float)angle);
                     g.TranslateTransform(size.Width*-.5f,size.Height*-.5f);
                 }
-                if(frame.Size==size) g.DrawImageUnscaled(frame,0,0);
+                if(frame.Size==size && !flip && angle==0) g.DrawImageUnscaled(frame,0,0);
                 else g.DrawImage(frame,new Rectangle(Point.Empty,size));
                 Present(dst,size);
                 last=moving ? null : frame;lastSize=scale;lastFlip=flip;

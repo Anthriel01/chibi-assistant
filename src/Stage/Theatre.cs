@@ -282,7 +282,7 @@ namespace Chibi
             DrawActor(0,Rest,0,0,.88,false);
         }
 
-        public void Play(Scene which,bool fromIdle=false)
+        public void Play(Scene which,bool fromIdle=false,int duelStyle=-1)
         {
             if(paused) return;
             automatic=fromIdle;
@@ -295,7 +295,11 @@ namespace Chibi
             scenes.Current=which;
             scenes.ArrivalPose=interrupted ? Cel.Think : NormalizeIdle(Rest);
             scenes.Rest=interrupted ? Cel.Stand : scenes.ArrivalPose;
-            if(which==Scene.Duel) scenes.Style=costume++%4;
+            if(which==Scene.Duel)
+            {
+                scenes.Style=duelStyle>=0 && duelStyle<Scenes.DuelStyles.Length ? duelStyle : costume;
+                costume=(scenes.Style+1)%Scenes.DuelStyles.Length;
+            }
             var area=Screen.FromPoint(Home).WorkingArea;
             scenes.Left=(double)(Home.X-area.Left)/Height;
             scenes.Right=(double)(area.Right-Home.X)/Height;
@@ -340,7 +344,6 @@ namespace Chibi
             if(rig && puppet==null) puppet=new Puppet(art);
             bool changedLayer=!actors[index].Visible;
             int px=Home.X+(int)(Height*x),py=Home.Y-(int)(Height*up),scale=(int)(Height*size);
-            if(index==1 && cel>=Cel.Aard && cel<=Cel.Axii && actors[index].Cast(cel,t,px,py,scale,flip)) return;
             if(rig) actors[index].Pose(puppet,cel,t,px,py,scale,flip);
             else actors[index].Place(art[cel],px,py,scale,flip,cel==Cel.Ball,cel==Cel.Ball ? t*330 : 0);
             if(changedLayer && index>0 && scenes.Current==Scene.Doors && Star.Visible) Star.BringToFront();

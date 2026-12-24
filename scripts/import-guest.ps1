@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Source,
-    [Parameter(Mandatory)][ValidateSet('dragon','rabbit','cat','raven','fox','pizza')][string]$Name,
+    [Parameter(Mandatory)][ValidateSet('dragon','rabbit','cat','raven','fox','pizza','dante','geralt')][string]$Name,
     [switch]$GreenScreen,
     [switch]$Replace
 )

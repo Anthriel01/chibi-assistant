@@ -15,14 +15,15 @@ try {
     if($LASTEXITCODE){throw 'Recognizer host build failed'}
     Copy-Item -LiteralPath assets -Destination build -Recurse -Force
     & .\scripts\pack.ps1
-    & .\scripts\local-cast.ps1
     if($Voice){
         & .\scripts\setup-voice.ps1
         & .\scripts\setup-dictation.ps1
     }
     if($Test){
         foreach($suite in @('BridgeTests','DictationTests','StageTests','AtlasTests','HudTests')){
-            & $csc @options "/main:$(if ($suite -eq 'BridgeTests'){'Chibi.'})$suite" "/out:build\$suite.exe" @files "tests\$suite.cs"
+            $suiteFiles=@("tests\$suite.cs")
+            if($suite -eq 'StageTests'){ $suiteFiles+='tests\DuelTests.cs' }
+            & $csc @options "/main:$(if ($suite -eq 'BridgeTests'){'Chibi.'})$suite" "/out:build\$suite.exe" @files @suiteFiles
             if($LASTEXITCODE){throw "$suite build failed"}
             & ".\build\$suite.exe"
             if($LASTEXITCODE){throw "$suite failed"}

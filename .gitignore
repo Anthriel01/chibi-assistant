@@ -50,5 +50,7 @@ temp/
 Thumbs.db
 .DS_Store
 ref/
+yapilacaklar.txt
+*.mp4
 *.jpeg
 *.jpg

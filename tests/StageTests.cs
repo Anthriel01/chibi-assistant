@@ -122,8 +122,15 @@ class StageTests
             }
             Check(sizes[1]<=.86+1e-9 && (left+right<1.5 || sizes[1]>=.47),"Door maze scale is out of range"+where);
             if(near>=1.34) Check(sizes[1]>=.86-1e-9,"Door maze shrank with room to spare"+where);
-            // Check every frame stays inside edges.
-            for(int f=0;play.Play(f/40.0);f++) { }
+            // The last pair must still have room for a runner and a pursuer.
+            for(int f=0;f<240;f++)
+            {
+                shown=0;
+                if(!play.Play(f/40.0)) break;
+                if((shown&129)==129)
+                    Check(Math.Abs(xs[0]-xs[7])>.25*sizes[0]+.35*sizes[7],"Crowded doorway");
+                if(f==0) Check(sizes[1]<.15,"Door popped into view");
+            }
         }
     }
 
@@ -303,28 +310,53 @@ class StageTests
             for(int f=0;f<900 && play.Play(f/30.0);f++) {}
             Check(mask==255,"Missing poses in "+pair.Key+" mask "+mask);
         }
-        using(var rig=VisitorRig.Load())
+    }
+
+    static void VerifySigns()
+    {
+        int[] gestures={4,5,3,6,7};
+        foreach(int side in new[]{-1,1})
         {
-            if(rig==null) return;
-            using(var frame=new Bitmap(178,190))
-            using(var g=Graphics.FromImage(frame))
+            int mask=0,flames=0;
+            foreach(var scene in new[]{Scene.Aard,Scene.Igni,Scene.Quen,Scene.Yrden,Scene.Axii})
             {
-                var poses=new HashSet<int>();
-                for(var sign=Cel.Aard;sign<=Cel.Axii;sign++)
-                {
-                    for(int i=0;i<62;i++)
+                double time=0;
+                bool cast=false;
+                var play=new Scenes(delegate(int actor,Cel cel,double x,double y,double size,bool flip){
+                    if(actor==0)
                     {
-                        rig.Draw(g,frame.Size,sign,i*.1,i%2==1);
-                        Check(frame.GetPixel(0,0).A==0 && frame.GetPixel(177,189).A==0,"Visible guest backdrop");
-                        if(i!=22) continue;
-                        int signature=0;
-                        for(int y=0;y<190;y+=4)
-                        for(int x=0;x<178;x+=4)
-                            signature=unchecked(signature*31+frame.GetPixel(x,y).A);
-                        Check(signature!=0 && poses.Add(signature),"Missing or duplicate sign gesture");
+                        double p=time-1.46;
+                        if(scene==Scene.Aard && p>1.12 && p<1.48)
+                            Check(cel==Cel.Crouch && y==0,"Expected a grounded landing");
+                        if(scene==Scene.Quen && p>0 && p<1.86)
+                            Check(cel!=Cel.Think && cel!=Cel.Sit,"Sat during the volley");
                     }
-                }
+                    if(scene==Scene.Yrden && cel==Cel.Ghost) Check(side*x>=.54,"Ghost covered hero");
+                    if(actor==1)
+                    {
+                        int pose=cel-Cel.Witcher;
+                        Check(pose>=0 && pose<8 && side*x>1,"Missing or misplaced Geralt");
+                        Check(flip==((side<0)!=(time>5.12)),"Geralt turned too early or walked backwards");
+                        mask|=1<<pose;
+                        if(time>=1.5 && time<=2.1)
+                        {
+                            Check(pose==gestures[scene-Scene.Aard],"Wrong hand gesture in "+scene);
+                            cast=true;
+                        }
+                    }
+                    if(cel==Cel.Fire)
+                    {
+                        Check(scene==Scene.Igni && flip==(side<0),"Igni pointing away from treat");
+                        Check(Math.Abs(x*side+size/2-1.18)<.01 && x*side-size/2>.6,"Igni detached from hand");
+                        flames++;
+                    }
+                });
+                play.Current=scene;play.Left=side<0 ? 10 : .58;play.Right=10.58-play.Left;
+                play.Rest=play.ArrivalPose=Cel.Sleep;play.FacesLeft=true;
+                for(int i=0;i<370;i++){time=i/60.0;if(!play.Play(time))break;}
+                Check(cast,"Skipped sign "+scene);
             }
+            Check(mask==255 && flames>90,"Missing movement or flame");
         }
     }
 
@@ -361,8 +393,9 @@ class StageTests
             foreach(var rest in new[]{Cel.Stand,Cel.Sit,Cel.Think,Cel.Sleep})
             foreach(Scene scene in allScenes)
             foreach(var left in new[]{1,7,14})
+            for(int style=0;style<(scene==Scene.Duel ? Scenes.DuelStyles.Length : 1);style++)
             {
-                play.Current=scene; play.Left=left;play.Right=15-left;play.Rest=rest;play.Style=left%4;
+                play.Current=scene; play.Left=left;play.Right=15-left;play.Rest=play.ArrivalPose=rest;play.Style=style;
                 int frames=0;
                 while(true)
                 {
@@ -387,6 +420,8 @@ class StageTests
         using(var alt=new Art(Path.Combine(Art.Root,"Poyraz"))) {alt.Validate();if(alt[Cel.Guard]==null) throw new Exception();}
         VerifyClickReactions();
         VerifyGuestPoses();
+        VerifySigns();
+        DuelTests.Verify();
         VerifyDoorMazeLayout();
         VerifyTheatreHeadless();
         Console.WriteLine("{0} scenes x 4 rest poses x 3 positions, {1} valid actor samples + headless idle/timing/click/doors checks passed",allScenes.Length,samples);

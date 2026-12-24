@@ -214,6 +214,21 @@ namespace Chibi
             for(int i=0;i<Scenes.Names.Length;i++)
             {
                 var which=(Scene)i;
+                if(which==Scene.Duel)
+                {
+                    var duel=new ToolStripMenuItem(Scenes.Names[i]);
+                    duel.DropDownItems.Add("Sıradaki tarz",null,delegate { if(hidden) SetHidden(false);stage.Play(Scene.Duel); });
+                    for(int j=0;j<Scenes.DuelStyles.Length;j++)
+                    {
+                        int style=j;
+                        duel.DropDownItems.Add(Scenes.DuelStyles[j],null,delegate {
+                            if(hidden) SetHidden(false);
+                            stage.Play(Scene.Duel,false,style);
+                        });
+                    }
+                    scenes.DropDownItems.Add(duel);
+                    continue;
+                }
                 scenes.DropDownItems.Add(Scenes.Names[i],null,delegate { if(hidden) SetHidden(false);stage.Play(which); });
             }
             menu.Items.Add(scenes);

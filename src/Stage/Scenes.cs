@@ -236,26 +236,34 @@ namespace Chibi
             double center=Math.Max(reach-Left,0)-Math.Max(reach-Right,0);
             int lap=(int)(t/1.45);
             double phase=t/1.45-lap;
-            double prop=(.85+.15*Ease(t/.15))*(.85+.15*Ease((4.35-t)/.14));
+            double prop=Math.Max(.06,Ease(t/.2)*Ease((4.35-t)/.14));
             for(int i=0;i<3 && lap<3;i++)
             {
                 double size=front*(1-i*.22)*prop;
-                double a=span*(1-i*.32);
+                double a=span*(1-i*.29);
                 bool open=lap==i && phase>.05 && phase<.96;
                 show(1+i*2,open ? Cel.Open : Cel.Shut,center-s*a,.28*scale*i,size,s<0);
                 show(2+i*2,open ? Cel.Open : Cel.Shut,center+s*a,.28*scale*i,size,s>0);
             }
             if(lap<3)
             {
-                double z=1-lap*.23, rowSpan=span*(1-lap*.32), rowY=.28*scale*lap;
+                double z=1-lap*.24, rowY=.28*scale*lap;
+                // Open doors have the leaf on the outside. Aim for the dark opening and taper at its edge.
+                double rowSpan=span*(1-lap*.29)-.11*front*z;
                 double from=lap==1 ? rowSpan : -rowSpan;
-                if(phase>=.1 && phase<.79) Hero(Run(t),center+s*Mix(from,-from,(phase-.11)/.68),
-                    rowY+.055*scale*Math.Abs(Math.Sin(t*16)),from*s<0,z*scale*.68);
-                if(phase>=.28 && phase<.94) show(7,Cel.Ghost,center+s*Mix(from,-from,(phase-.28)/.72),
-                    rowY+.2*scale*z+.05*scale*Math.Cos(t*12),.38*z*scale,from*s<0);
+                double run=(phase-.055)/.64, chase=(phase-.265-lap*.035)/(.64-lap*.035);
+                if(run>=0 && run<1) Hero(Run(t),center+s*Mix(from,-from,run),
+                    rowY+.043*scale*z*Math.Abs(Math.Sin(t*16)),from*s<0,z*scale*.61*DoorPass(run));
+                if(chase>=0 && chase<1) show(7,Cel.Ghost,center+s*Mix(from,-from,chase),
+                    rowY+.2*scale*z+.05*scale*Math.Cos(t*12),.36*z*scale*DoorPass(chase),from*s<0);
             }
             else Hero(t<4.7 ? Cel.Startle : Cel.Pant,0,t<4.7 ? Hop(t,4.35,.35,.24) : .025*Math.Abs(Math.Sin(5*(t-4.7))));
             return t<5.55;
+        }
+
+        static double DoorPass(double u)
+        {
+            return .12+.88*Ease(u/.21)*Ease((1-u)/.21);
         }
 
         bool Mirror(double t)
