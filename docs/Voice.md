@@ -51,10 +51,10 @@ Sıcak mod, konuşmalar arasında odanın gürültü düzeyini hatırlar. “Din
 
 ## AGY çözücüsü
 
-`Dictation.UseAgy` yalnızca menüden seçilince açılır. Seçim `%LOCALAPPDATA%\ChibiAssistant\engine.txt` içinde tutulur.
+Uygulama her açıldığında yerel çözücüyle başlar. Önceki sürümlerin `engine.txt` seçimi okunmaz. `Dictation.UseAgy` yalnızca mikrofon kapalıyken menüden seçilip ayrıca onaylanırsa açılır. Bulut izni diske kaydedilmez. Yerel çözücü başarısız olursa hiçbir koşulda kendiliğinden buluta geçilmez.
 
 - `agy` belgelenmiş komut satırı kipinde çalışır (`-p`, `--sandbox`, `--mode plan`, `--output-format json`). Giriş bilgisi okunmaz ve özel servis adresi kullanılmaz.
-- `agy` sesi dosyadan okuduğu için kayıt, işlem boyunca `%TEMP%\chibi-ses-*` klasöründe durur ve sonunda silinir. Yarıda kalan klasörler sonraki kayıtta temizlenir. AGY kendi sohbet geçmişinde kopya tutabilir.
+- AGY açılırsa mikrofon kaydı Google’a gönderilir. Sıcak modda uyandırma sonrasındaki dikte, elle dinleme modunda konuşma kaydı işlenir. `agy` sesi dosyadan okuduğu için kayıt işlem boyunca `%TEMP%\chibi-ses-*` klasöründe durur. Uygulama işlem bitince oluşturduğu klasörü silmeyi dener. Beklenmedik kapanma veya dosya kilidi yüzünden geçici kayıt kalabilir. Yerel dosyanın silinmesi uzaktaki kopyaların silindiği anlamına gelmez.
 - Söylenenler komut sayılmaz. Yalnızca `SUCCESS` durumlu ve kaydın süresine göre makul uzunluktaki yanıt taslağa yazılır. Aksi durumda Whisper, o da yoksa Vosk kullanılır.
 
 23 Aralık 2026 ölçümü: aynı 8 FLEURS Türkçe kaydında (100 sözcük) kelime hatası AGY ile %2, Whisper small ile %15. AGY yanıtı ortanca 10 saniye sürdü. Whisper small ayarlarını değiştirmek hatayı azaltmadı.

@@ -17,7 +17,7 @@ namespace Chibi
         public static bool AgyInstalled { get { return File.Exists(Agy); } }
 
         internal enum Engine { None, Vosk, Whisper, Agy }
-        // Cloud transcription is opt-in. The dock restores the saved choice.
+        // Cloud transcription requires a new opt-in on every launch.
         public static volatile bool UseAgy;
         public static volatile Engine Last;
 
@@ -105,7 +105,6 @@ namespace Chibi
             string folder=Path.Combine(Path.GetTempPath(),prefix+Guid.NewGuid().ToString("N"));
             try
             {
-                foreach(string old in Directory.GetDirectories(Path.GetTempPath(),prefix+"*")) Remove(old);
                 Directory.CreateDirectory(folder);
                 using(var writer=new BinaryWriter(File.Create(Path.Combine(folder,"kayit.wav")))) WriteWav(writer,speech);
                 var start=new ProcessStartInfo(Agy) {
@@ -134,6 +133,7 @@ namespace Chibi
         {
             var start=new ProcessStartInfo(Cli) {
                 WorkingDirectory=Path.GetDirectoryName(Cli),
+                // This CLI build needs -of - to stream the plain transcript to stdout.
                 Arguments=@"-m ..\small.bin -f - -otxt -of - -np -nt -t 6 -bs 1 -bo 1 -nf -l tr"+(speech.Count<320000 ? " -ac 768" : "")+
                     " --prompt \"Değişiklikleri kontrol et. GitHub, git push, commit, branch, pull request, T3 Code, API, README, TypeScript.\""
             };

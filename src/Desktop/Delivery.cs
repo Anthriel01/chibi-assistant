@@ -45,7 +45,6 @@ namespace Chibi
             targets.DropDownOpening+=delegate { RefreshTargets(); };
         }
 
-        string EngineFile { get { return Path.Combine(Path.GetDirectoryName(settings),"engine.txt"); } }
         string FoldersFile { get { return Path.Combine(Path.GetDirectoryName(settings),"projects.txt"); } }
 
         // Restore only local absolute paths. Listing checks existence on a worker, never during startup.
@@ -72,29 +71,31 @@ namespace Chibi
             catch(UnauthorizedAccessException) { Badge("Klasör yalnızca bu oturumda geçerli"); }
         }
 
-        // Audio leaves this computer only after the cloud engine is chosen here.
+        // A saved choice from an older version must never grant cloud access.
         ToolStripMenuItem EngineMenu()
         {
-            try { Dictation.UseAgy=Dictation.AgyInstalled && File.Exists(EngineFile) && File.ReadAllText(EngineFile).Trim()=="agy"; }
-            catch(IOException) { Dictation.UseAgy=false; }
-            catch(UnauthorizedAccessException) { Dictation.UseAgy=false; }
+            Dictation.UseAgy=false;
             var root=new ToolStripMenuItem("Ses çözücü");
-            var local=new ToolStripMenuItem("Bu bilgisayar · hızlı, daha az doğru") {Checked=!Dictation.UseAgy};
-            var cloud=new ToolStripMenuItem("AGY hesabım · en doğru, ses Google'a gider") {Checked=Dictation.UseAgy,Enabled=Dictation.AgyInstalled};
-            EventHandler pick=delegate(object sender,EventArgs e) {
-                Dictation.UseAgy=sender==cloud;
-                cloud.Checked=Dictation.UseAgy;local.Checked=!Dictation.UseAgy;
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(EngineFile));
-                    File.WriteAllText(EngineFile,Dictation.UseAgy ? "agy" : "local");
-                    Badge(Dictation.UseAgy ? "Ses AGY ile çözülecek" : "Ses bu bilgisayarda çözülecek");
-                }
-                catch(IOException) { Badge("Ses seçimi kaydedilemedi"); }
-                catch(UnauthorizedAccessException) { Badge("Ses seçimi kaydedilemedi"); }
+            var local=new ToolStripMenuItem("Bu bilgisayar · Whisper + Vosk") {Checked=true};
+            var cloud=new ToolStripMenuItem("AGY · bu oturumda sesi Google’a gönder…");
+            root.DropDownOpening+=delegate { cloud.Enabled=Dictation.AgyInstalled && !listening && !taps.Enabled; };
+            local.Click+=delegate {
+                if(Dictation.UseAgy) Off();
+                Dictation.UseAgy=false;
+                local.Checked=true;cloud.Checked=false;
+                Badge("Ses bu bilgisayarda çözülecek");
             };
-            local.Click+=pick;cloud.Click+=pick;
-            root.DropDownItems.Add(cloud);root.DropDownItems.Add(local);
+            cloud.Click+=delegate {
+                if(listening || taps.Enabled || Dictation.UseAgy || !Dictation.AgyInstalled) return;
+                var choice=MessageBox.Show("Bu oturumdaki dikte kayıtları geçici bir ses dosyasına yazılır ve AGY ile Google’a gönderilir. "+
+                    "Sesin bilgisayarında kalması için Hayır’ı seç. Devam edilsin mi?",
+                    "Bulut üzerinden dikte",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
+                if(choice!=DialogResult.Yes || listening || taps.Enabled) return;
+                Dictation.UseAgy=true;
+                cloud.Checked=true;local.Checked=false;
+                Badge("AGY açık · ses Google’a gidecek");
+            };
+            root.DropDownItems.Add(local);root.DropDownItems.Add(cloud);
             return root;
         }
 
