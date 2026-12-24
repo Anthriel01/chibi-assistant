@@ -79,7 +79,12 @@ namespace Chibi
             voice.Dispatch=Post;
             voice.Status+=s=> {
                 if(!listening) return;
-                if(s.StartsWith("Ses hatası") || s.Contains("algılanmadı")) Badge(s);
+                if(s.StartsWith("Ses hatası") || s.Contains("algılanmadı"))
+                {
+                    Badge(s);
+                    if(inTray && trayMic.Button.Visible)
+                        trayMic.Button.ShowBalloonTip(5000,Text,s,ToolTipIcon.Warning);
+                }
                 else if(s!="Kapalı") { voiceLabel=s;Heard(s);ShowLabel(); }
             };
             voice.Draft+=s=> {
@@ -105,8 +110,9 @@ namespace Chibi
                 if(dragging && !stage.Star.Capture && Control.MouseButtons!=MouseButtons.None) dragging=false;
             };
             stage.Star.ContextMenuStrip=ContextMenuStrip=menu;
-            MakeMenu();
             InitHud();
+            InitDisplay();
+            MakeMenu();
             tray=new NotifyIcon { Text=Text,Visible=true,ContextMenuStrip=menu,Icon=AppIcon() };
             tray.DoubleClick+=delegate { SetHidden(!hidden); };
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplayChanged;
@@ -127,7 +133,10 @@ namespace Chibi
             catch(InvalidOperationException) { }
         }
 
-        void DisplayChanged(object sender,EventArgs e) { Post(delegate {Reposition(Location);}); }
+        void DisplayChanged(object sender,EventArgs e) { Post(delegate {
+            Reposition(dockOrigin);
+            if(inTray && open) PlaceTrayEditor();
+        }); }
         void Badge(string s) { notice=s; Flash(s); ShowLabel(); }
         void ShowLabel()
         {
@@ -141,6 +150,7 @@ namespace Chibi
         }
         void Tap(object sender,EventArgs e)
         {
+            if(hidden || barHidden) return;
             if(listening)
             {
                 if(voice.Finish()) { voiceLabel="Çözümleniyor…";ShowLabel(); }
@@ -155,6 +165,7 @@ namespace Chibi
         void StartVoice(bool warm)
         {
             taps.Stop();
+            if(hidden || barHidden) return;
             if(open) Toggle(false);
             stage.Reset();
             flash=null;voiceLabel="Hazırlanıyor…";
@@ -167,7 +178,7 @@ namespace Chibi
             listening=on;mic.ForeColor=on ? Style.Clay : Style.Cream; mic.Text=on ? Style.CrossGlyph : Style.MicGlyph;
             mic.AccessibleName=on ? "Mikrofonu kapat" : "Mikrofon";
             if(!on) voiceLabel=null;
-            if(notice=="Bir kez daha…") notice=null;
+            if(notice=="Bir kez daha…" || (on && notice!=null && notice.StartsWith("Ses hatası"))) notice=null;
             if(flash=="Bir kez daha…") flash=null;
             ShowLabel();
         }
@@ -175,7 +186,7 @@ namespace Chibi
         void Grab(object sender,MouseEventArgs e)
         {
             if(e.Button!=MouseButtons.Left) return;
-            down=Cursor.Position;origin=Location;dragging=true;moved=false;
+            down=Cursor.Position;origin=dockOrigin;dragging=true;moved=false;
             stage.Star.Capture=true;
         }
         void Drag(object sender,MouseEventArgs e)
@@ -195,8 +206,9 @@ namespace Chibi
         void Reposition(Point pos)
         {
             Rectangle a=Screen.FromPoint(new Point(pos.X+Width/2,pos.Y)).WorkingArea;
-            Location=HudLayout.Dock(pos,Size,a,inset,stage.Height);
-            stage.MoveTo(new Point(Left+Width/2,Top-inset/2-2));
+            dockOrigin=HudLayout.Dock(pos,Size,a,inset,stage.Height,inTray || barHidden);
+            if(!inTray || (!open && !beam.Enabled)) Location=dockOrigin;
+            stage.MoveTo(new Point(dockOrigin.X+Width/2,dockOrigin.Y-inset/2-2));
             if(!dragging) stage.Reset();
             PlaceHud();
         }
@@ -204,10 +216,12 @@ namespace Chibi
         {
             hidden=value;
             if(value) { Off();HideHud();stage.Pause(true); }
-            else { Reposition(Location);SettleHud(false);stage.Pause(false); }
+            else { Reposition(dockOrigin);if(!barHidden) SettleHud(false);stage.Pause(false); }
+            UpdateDisplayMenu();
         }
         void MakeMenu()
         {
+            AddDisplayMenu();
             menu.Items.Add(targets);
             var scenes=new ToolStripMenuItem("Sahne oynat");
             for(int i=0;i<Scenes.Names.Length;i++)
@@ -249,11 +263,11 @@ namespace Chibi
             menu.Items.Add(packs);
             var size=new ToolStripMenuItem("Boyut");
             foreach(int h in new[]{104,148,192})
-                size.DropDownItems.Add(h+" px",null,delegate {stage.Height=h;Reposition(Location);});
+                size.DropDownItems.Add(h+" px",null,delegate {stage.Height=h;Reposition(dockOrigin);});
             menu.Items.Add(size);
             menu.Items.Add(EngineMenu());
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Göster / gizle",null,delegate { SetHidden(!hidden); });
+            menu.Items.Add(assistantItem);
             menu.Items.Add("Çıkış",null,delegate { Close(); });
         }
         void Change(string folder)

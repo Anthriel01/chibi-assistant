@@ -97,6 +97,15 @@ namespace Chibi
         public int Height=148;
         public Cel Rest { get; private set; }
         public Sprite Star { get { return actors[0]; } }
+        internal bool Pinned
+        {
+            get { return Star.TopMost; }
+            set
+            {
+                foreach(var actor in actors)
+                    if(actor!=null) actor.TopMost=value;
+            }
+        }
         public bool Playing { get { return animation.Enabled; } }
         public string Pack { get; private set; }
         internal int IdleInterval { get { return idle.Interval; } }
@@ -358,7 +367,7 @@ namespace Chibi
             mask|=1<<index;
             visibleMask|=1<<index;
             if(presenter!=null) { presenter(index,cel,x,up,size,flip); return; }
-            if(actors[index]==null) actors[index]=new Sprite(true);
+            if(actors[index]==null) actors[index]=new Sprite(true) {TopMost=Pinned};
             bool rig=articulated && Playing && index==0 && (cel==Cel.Wave || cel==Cel.Jump ||
                 cel==Cel.Laugh || cel==Cel.Run || cel==Cel.Stride || cel==Cel.Stand || cel==Cel.Blink);
             double t=scenes.FrameTime;
@@ -369,10 +378,32 @@ namespace Chibi
             else if(art.PixelArt && cel==Cel.Wave && art.Measure(cel)==PixelWave.FrameSize)
                 actors[index].Wave(art[cel],px,py,scale,flip,t);
             else actors[index].Place(art[cel],px,py,scale,flip,false,Scenes.Spin(cel,t),art.PixelArt && cel<Cel.Dragon);
-            if(!changedLayer || index==0) return;
+            if(!changedLayer) return;
+            if(!Pinned) { StackUnpinned(index);return; }
+            if(index==0) return;
             int layer=Scenes.Layer(scenes.Current,index);
             if(layer>0) actors[index].BringToFront();
             else if(layer<0 && Star.Visible) Star.BringToFront();
+        }
+
+        // Showing a non-activating window can still put it above the user's active app.
+        // Rebuild the cast immediately behind a previously visible actor, never at HWND_TOP.
+        void StackUnpinned(int added)
+        {
+            Sprite anchor=null;
+            for(int i=0;i<actors.Length;i++)
+                if(i!=added && actors[i]!=null && actors[i].Visible) { anchor=actors[i];break; }
+            if(anchor==null) return;
+            Sprite previous=null;
+            for(int layer=1;layer>=-1;layer--)
+            for(int i=actors.Length-1;i>=0;i--)
+            {
+                var sprite=actors[i];
+                if(sprite==null || !sprite.Visible || (i==0 ? 0 : Scenes.Layer(scenes.Current,i))!=layer) continue;
+                if(previous!=null) sprite.Behind(previous);
+                else if(sprite!=anchor) sprite.Behind(anchor);
+                previous=sprite;
+            }
         }
 
         void HideUnused(int bits)

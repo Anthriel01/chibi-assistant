@@ -202,10 +202,115 @@ class HudTests
         Check(cases+" monitor layouts keep controls, captions and resting hero visible",cases==504);
     }
 
+    static void TrayPress(TrayControl icon,int clicks)
+    {
+        var down=typeof(NotifyIcon).GetMethod("OnMouseDown",BindingFlags.Instance|BindingFlags.NonPublic);
+        down.Invoke(icon.Button,new object[]{new MouseEventArgs(MouseButtons.Left,clicks,0,0,0)});
+    }
+    [DllImport("user32.dll",EntryPoint="GetWindowLongW")]
+    static extern int WindowStyle(IntPtr w,int index);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window,uint command);
+    static bool Behind(Form window,Form cover)
+    {
+        IntPtr next=window.Handle;
+        for(int i=0;i<100 && next!=IntPtr.Zero;i++)
+        {
+            next=GetWindow(next,3);
+            if(next==cover.Handle) return true;
+        }
+        return false;
+    }
+    static bool Pinned(Form form)
+    {
+        return form.TopMost && (!form.IsHandleCreated || (WindowStyle(form.Handle,-20)&8)!=0);
+    }
+    static void VerifyTray()
+    {
+        var m=Get<TrayControl>("trayMic");
+        var t=Get<TrayControl>("trayText");
+        var stage=Get<Theatre>("stage");
+        var bar=Get<ToolStripMenuItem>("barItem");
+        var pin=Get<ToolStripMenuItem>("pinItem");
+        Check("old cloud preference cannot enable uploads",!Dictation.UseAgy);
+        Check("separate tray buttons replace the desktop pair",m.Button.Visible && t.Button.Visible &&
+            m.Button.Icon!=null && t.Button.Icon!=null && m.Button.Icon!=t.Button.Icon && !Mic.Window.Visible && !Text.Window.Visible);
+        Check("tray shortcuts share the assistant menu",m.Button.ContextMenuStrip==Get<ContextMenuStrip>("menu") &&
+            t.Button.ContextMenuStrip==m.Button.ContextMenuStrip);
+        Point home=stage.Home;
+        Check("initially pinned",Pinned(stage.Star));
+        pin.PerformClick();
+        Check("unpin removes native topmost style",!stage.Star.TopMost && (WindowStyle(stage.Star.Handle,-20)&8)==0 && !dock.TopMost);
+        stage.Play(Scene.Doors);stage.StepFrame(.8);
+        var actors=(Sprite[])typeof(Theatre).GetField("actors",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(stage);
+        Check("new scene actors inherit unpin",actors.Count(a=>a!=null && a.Visible)>=7 &&
+            actors.Where(a=>a!=null && a.Visible).All(a=>!a.TopMost && (WindowStyle(a.Handle,-20)&8)==0));
+        stage.Reset();
+        using(var cover=new Form {ShowInTaskbar=false})
+        {
+            cover.Show();cover.Activate();cover.BringToFront();
+            Check("normal app can cover an unpinned assistant",Behind(stage.Star,cover));
+            stage.Play(Scene.Doors);
+            stage.StepFrame(.83);
+            Check("new guest windows stay behind the covering app",actors.Where(a=>a!=null && a.Visible).All(a=>Behind(a,cover)));
+            stage.StepFrame(1.4);
+            stage.StepFrame(1.95);
+            Check("returning hero stays behind the covering app",Behind(stage.Star,cover));
+            stage.Reset();
+        }
+        TrayPress(t,1);TrayPress(t,2);
+        Check("tray T opens once without pinning the transition",Moving && !Get<Sprite>("tube").TopMost && Until(()=>IsOpen,3000));
+        Check("tray editor is focused without moving the character",Input.Focused && stage.Home==home &&
+            !dock.TopMost && !Get<Sprite>("plate").TopMost && Screen.FromControl(dock).WorkingArea.Contains(dock.Bounds));
+        Input.Text="taslak";
+        bar.PerformClick();
+        Check("hide bar keeps only the character and the draft",stage.Star.Visible && !m.Button.Visible && !t.Button.Visible &&
+            !dock.Visible && !Get<Sprite>("plate").Visible && !Moving && Input.Text=="taslak" && bar.Text=="Barı göster");
+        bar.PerformClick();
+        Check("show bar restores tray and draft indicator",t.Button.Visible && m.Button.Visible && t.Button.Text.Contains("Taslağı"));
+        Input.Clear();
+        TrayPress(m,1);
+        bar.PerformClick();
+        Pause(SystemInformation.DoubleClickTime+100);
+        Check("hiding cancels a pending microphone click",!Listening && SilentCapture.Starts==0);
+        bar.PerformClick();
+        TrayPress(m,1);TrayPress(m,2);
+        Check("double tray press starts manual capture",Until(()=>Listening && Get<string>("voiceLabel")=="Dinliyorum…",3000));
+        Check("tray microphone does not open the editor",!dock.Visible && !Moving && m.Button.Text.Contains("Dinliyorum"));
+        bar.PerformClick();
+        Check("bar hide stops actual capture lifecycle",!Listening && Until(()=>SilentCapture.Live==0,3000));
+        bar.PerformClick();
+        TrayPress(m,1);
+        Check("single tray press starts wake mode",Until(()=>Listening && (Get<string>("voiceLabel")??"").StartsWith("Hazır ("),3000));
+        TrayPress(m,1);
+        Check("tray stop ends wake mode",!Listening && Until(()=>SilentCapture.Live==0,3000));
+        using(var process=Process.GetCurrentProcess())
+        {
+            int gdi=GetGuiResources(process.Handle,0),user=GetGuiResources(process.Handle,1);
+            for(int i=0;i<48;i++) { Input.Text="x"; Input.Clear(); }
+            Check("96 tray icon changes release native handles",GetGuiResources(process.Handle,0)<=gdi+2 &&
+                GetGuiResources(process.Handle,1)<=user+2);
+        }
+        TrayPress(t,1);
+        bar.PerformClick();
+        Check("hiding during the tray transition stops the animation and keeps the hero",
+            !Moving && !dock.Visible && stage.Star.Visible && !t.Button.Visible && !m.Button.Visible && Get<Sprite>("tube")==null);
+        bar.PerformClick();
+        Get<ToolStripMenuItem>("desktopItem").PerformClick();
+        Check("switch to desktop removes notification controls",IsCompact && !m.Button.Visible && !t.Button.Visible &&
+            !Mic.Window.TopMost && !Text.Window.TopMost);
+        pin.PerformClick();
+        Check("repin updates hero, existing cast and both buttons",Pinned(stage.Star) && Pinned(Mic.Window) &&
+            Pinned(Text.Window) && actors.Where(a=>a!=null).All(a=>a.TopMost));
+        string prefs=Path.Combine(Path.GetDirectoryName(Get<string>("settings")),"display.txt");
+        Check("placement and pin preferences saved",File.ReadAllLines(prefs).SequenceEqual(new[]{"desktop","visible","pinned"}));
+        SilentCapture.Starts=0;
+    }
+
     static void Body()
     {
         VerifyMonitorLayouts();
         VerifySurfaceSizing();
+        VerifyTray();
         Check("starts compact with the bar hidden",Until(()=>IsCompact,2000));
         Pause(120);
 
@@ -403,6 +508,8 @@ class HudTests
             Directory.CreateDirectory(folder);
             string destination=Path.Combine(folder,"destination.txt");
             File.WriteAllLines(destination,new[]{"offline-test","Deneme"});
+            File.WriteAllText(Path.Combine(folder,"engine.txt"),"agy");
+            Dictation.UseAgy=true;
             using(var watchdog=new System.Threading.Timer(o=>{Console.WriteLine("FAILED: timed out");Environment.Exit(9);},null,120000,-1))
             try
             {

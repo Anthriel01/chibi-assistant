@@ -4,7 +4,7 @@ Son güncelleme 2026-12-24
 ## Şu an
 - Kıvılcım üçüncü ana karakter. 32 piksel pozu var. Nel’in iki sahnesi ve Mango ile toplam 30 sahne bulunuyor. Özel referans dosyaları dağıtıma alınmıyor.
 - Beş düello tarzı ve sekiz pozlu Geralt paketi etkin. Giriş, çıkış ve işaretler iki yönde çalışıyor. Menüden doğrudan tarz seçilebiliyor.
-- Ek T3 proje klasörleri bu bilgisayarda saklanıyor. Ses çözücü tercihi korundu. Başlangıçta mikrofon kapalı.
+- Ek T3 proje klasörleri ve görünüm tercihleri bu bilgisayarda saklanıyor. Her açılışta mikrofon kapalı ve ses çözücü yerel. Bulut izni yalnızca oturum boyunca geçerli.
 
 ## Sırada
 1. Kullanıcı özgün referansları kendisi düzeltecek. Ejderha ve kedide eski çizimlere (`guests.png`) dönüş kararı bekleniyor. Eski sayfada bu karakterler için daha az poz var.
@@ -12,6 +12,8 @@ Son güncelleme 2026-12-24
 3. Sanal ekran konumları sınandı. Farklı DPI kullanan fiziksel monitörler arasında taşıma ve tam günlük kaynak tüketimi hâlâ gerçek donanımda gözlenecek.
 
 ## Bitti
+- Bildirim alanında ayrı mikrofon ve italik T var. Bar gizlenince mikrofon duruyor, taslak ve karakter kalıyor. Barın konumu, görünürlüğü ve sabitleme tercihi yerelde hatırlanıyor. Sabitleme kapalıyken yeni konukların diğer uygulamaların önüne çıkmaması ayrı bir pencereyle sınandı.
+- Önceki AGY ayarı artık okunmuyor. Bulut için her oturumda ayrı onay gerekiyor. Örnek kayıtta yerel Whisper yaklaşık 1,7 saniyede “GitHub'a push et” ifadesini çözdü. Fiziksel mikrofon kullanılmadı.
 - Kapı geçişleri koyu kemere, yansımalar aynanın camına göre ayarlandı. Neon üç ana karakteri iki yönde izledi. Yedi sahnelik tekrarda Windows çizim tamponu değişimleri 722’den 157’ye indi. 105 yakınlaştırma adımında altı tampon kullanıldı. 66 arayüz kontrolü geçti · d617b19.
 - Derleme sırasında açık olan değişmemiş kareler yeniden yazılmıyor. Kilitli, eksik ve bozuk dosyalarla paketleme sınandı · f3ff3d6.
 - Sıcak modda gürültü düzeyi komutlar arasında korunuyor. Modelin açılmasını beklerken sıraya giren sessizlik yanıt süresinden düşülmüyor. Vosk yardımcı işleminde 30 kısmi sıfırlamadan sonra ilk kelimenin bitişi yine 0,54 saniye çıktı. İki mod da çok dilli yerel dikteyle yeniden denendi.

@@ -17,11 +17,15 @@ Ses dosyalarını indirmeden başlamak için yalnızca `-Run` kullan. Sonraki a�
 ## Kullanım
 
 1. Mavi'ye sağ tıkla ve **T3 sohbeti** menüsünden hedefi seç. Gerekirse **Proje klasörü ekle…** ile projenin sohbetlerini listele. Hedef ve ek klasörler yalnızca bu bilgisayarda hatırlanır.
-2. İki yuvarlak düğmeden **_T_** yazı çubuğunu tüplü televizyon geçişiyle açar. Tekrar **_T_** ile taslağı koruyarak küçült.
+2. Mikrofon ve **_T_** saatin yanındaki bildirim alanında. Windows simgeleri gizlediyse **^** menüsünden saatin yanına sürükle. **_T_** yazı çubuğunu tüplü televizyon geçişiyle açar. Tekrar **_T_** ile taslağı koruyarak küçült.
 3. Mikrofona **tek tık** sıcak modu açar. “Mavi” diye seslenip konuş. **Çift tık** bir kez dinler. Konuştuktan sonra düğmeye tekrar basınca kayıt biter ve metne dönüşür. 2,5 saniye sessizlik de kaydı bitirir. Henüz konuşmadıysan ya da metin çözülürken **X** her şeyi iptal eder. Yazı çubuğu dinlerken kapalı kalır. Taslak hazır olunca T üzerinde küçük bir nokta belirir.
 4. Taslağı **_T_** ile kontrol et. **Enter** veya gönder simgesi metni arka planda iletir. Çubuk açıldığında ve yeni dikte geldiğinde gönderim 750 ms bekler. **Esc** açık çubuğu ve etkin mikrofonu kapatır. Teslim belirsizse yeniden göndermeden önce T3 sohbetini kontrol et.
 
-Dikte Türkçedir ve İngilizce yazılım terimlerini tanır. **Ses çözücü** menüsünde iki seçenek var. **Bu bilgisayar** varsayılandır ve sesi yerelde çözer. **AGY hesabım** kurulu Antigravity komut satırını kullanır. Daha doğru yazar, yaklaşık 10 saniye sürer ve uyandırma sözcüğünden sonraki kaydı Google'a gönderir. AGY yanıt vermezse yerel çözücü devreye girer. Uyandırma sözcüğü Mavi'dir ve her zaman yerelde algılanır. Mikrofon başlangıçta kapalıdır.
+Sağ tık menüsündeki **Bar konumu** ile düğmeleri bildirim alanına veya karakterin altına taşıyabilirsin. **Barı gizle** mikrofonu durdurur, karakteri görünür bırakır ve yazılı taslağı korur. **Barı göster** düğmeleri geri getirir. **Sabitlemeyi kaldır (Unpin)** diğer uygulamaların asistanın önüne geçmesine izin verir. **En öne sabitle (Pin)** karakteri, konukları ve yazı çubuğunu tekrar önde tutar. Görünüm tercihleri bu bilgisayarda hatırlanır.
+
+Her açılışta mikrofon kapalıdır ve **Ses çözücü → Bu bilgisayar** seçilidir. Vosk “Mavi” sözcüğünü yerelde algılar. Çok dilli Whisper, Türkçe dikteyi ve İngilizce yazılım terimlerini bu bilgisayarda işler. Bu ayarda ses kaydı AGY’ye veya T3’e gönderilmez. T3’e yalnızca onayladığın metin iletilir.
+
+**AGY** seçeneği ayrı onay gerektirir ve yalnızca o oturum için geçerlidir. Onay verirsen dikte kayıtları geçici bir WAV dosyasına yazılarak Google’a gönderilir. AGY yanıt vermezse yerel çözücü devreye girer. Ayrıntılar [ses kılavuzunda](docs/Voice.md).
 
 Mavi'yi sürükleyerek taşı. Her tıklama tek bir tepki başlatır. Sağ tıkla ve **Sahne oynat → Dante ile düello** menüsünden Oyun, Piksel, Anime, Chibi veya Çizgi roman tarzını seç. **Sıradaki tarz** bu beşliyi sırayla dolaşır. **Dante ile pizza molası** ayrı bir sahnedir.
 

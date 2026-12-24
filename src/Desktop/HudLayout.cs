@@ -11,10 +11,10 @@ namespace Chibi
             return p<min ? min : p>max ? max : p;
         }
 
-        internal static Point Dock(Point desired,Size bar,Rectangle area,int inset,int hero)
+        internal static Point Dock(Point desired,Size bar,Rectangle area,int inset,int hero,bool solo=false)
         {
             int x=Clamp(desired.X,area.Left+inset,area.Right-bar.Width-inset);
-            int bottom=area.Bottom-bar.Height-inset;
+            int bottom=solo ? area.Bottom+inset/2 : area.Bottom-bar.Height-inset;
             // Reserve room for Nel's resting pose. On a short display keep the controls reachable.
             int top=System.Math.Min(area.Top+(int)System.Math.Ceiling(hero*1.3)+inset+4,bottom);
             return new Point(x,Clamp(desired.Y,top,bottom));

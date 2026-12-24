@@ -27,7 +27,10 @@ if($LASTEXITCODE){throw 'Art packaging failed'}
 @'
 Chibi Assistant · Windows x64
 Arşivi bir klasöre çıkar. Asistan.exe uygulamasını başlat.
-Mavi'ye sağ tıkla ve T3 sohbetini seç. T yazı alanını açar. Enter gönderir.
+Mavi'ye sağ tıkla ve T3 sohbetini seç. Saatin yanındaki T yazı alanını açar. Enter gönderir.
+Mikrofon ve T simgeleri görünmüyorsa bildirim alanındaki ^ menüsüne bak.
+Sağ tıklayarak barı gizleyebilir, karakterin altına taşıyabilir veya sabitlemeyi kaldırabilirsin.
+Her açılışta ses bu bilgisayarda çözümlenir. AGY'yi ayrıca seçip onaylarsan dikte sesi Google'a gider.
 Mikrofonu kullanmak için önce arşivi çıkardığın klasörde PowerShell üzerinden iki kurulumu çalıştır.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-voice.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-dictation.ps1

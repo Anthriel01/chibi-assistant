@@ -15,6 +15,7 @@ namespace Chibi
         readonly int size;
         readonly Action click;
         Bitmap face;
+        public Bitmap Face { get { return face; } }
         string glyph,family;
         FontStyle style;
         Color ink,fill,edge;
@@ -178,7 +179,7 @@ namespace Chibi
             {
                 if(!IsHandleCreated) CreateHandle();
                 base.SetVisibleCore(false);
-                if(!started) { started=true;Reposition(Location);ShowLabel(); }
+                if(!started) { started=true;Reposition(dockOrigin);ShowLabel(); }
                 return;
             }
             base.SetVisibleCore(value);
@@ -190,17 +191,19 @@ namespace Chibi
             return base.ProcessCmdKey(ref msg,keys);
         }
 
-        bool Compact { get { return started && !hidden && !open && !beam.Enabled; } }
+        bool Compact { get { return started && !hidden && !barHidden && !inTray && !open && !beam.Enabled; } }
 
         void Toggle(bool value)
         {
-            if(hidden || !started || open==value) return;
+            if(hidden || barHidden || !started || open==value) return;
             open=value;pressed.Restart();
+            if(inTray) RefreshHud();
             if(beam.Enabled) { if(open) FocusEditor(); else HideBar();return; }
+            if(inTray && open) PlaceTrayEditor();
             fade.Stop();flash=null;
             orbShot=ShootOrbs();barShot=ShootBar();
             canvas=new Bitmap(skin.Width,skin.Height,PixelFormat.Format32bppPArgb);
-            tube=new Sprite(false) {ContextMenuStrip=menu,AccessibleName="Geçiş"};
+            tube=new Sprite(false) {ContextMenuStrip=menu,AccessibleName="Geçiş",TopMost=pinned};
             // The second click of a double click lands here instead of on the window behind.
             tube.MouseDown+=(o,e)=> { if(e.Button==MouseButtons.Left && pressed.ElapsedMilliseconds>300) Toggle(!open); };
             phase=open ? 0 : Tube.Length;
@@ -289,7 +292,7 @@ namespace Chibi
                 if(focus && ContainsFocus) input.Focus();
                 protect.Restart();
             }
-            else { HideBar();RefreshHud(); }
+            else { HideBar();Location=dockOrigin;RefreshHud(); }
             DropTube();
         }
 
@@ -302,6 +305,7 @@ namespace Chibi
 
         void HideHud()
         {
+            trayMic.Hide();trayText.Hide();
             beam.Stop();fade.Stop();flash=null;
             DropTube();HideBar();
             micOrb.Hide();textOrb.Hide();caption.Hide();
@@ -310,6 +314,7 @@ namespace Chibi
         void CloseHud()
         {
             beam.Dispose();fade.Dispose();DropTube();
+            trayMic.Dispose();trayText.Dispose();
             micOrb.Dispose();textOrb.Dispose();caption.Dispose();
             if(note!=null) note.Dispose();
         }
@@ -317,7 +322,7 @@ namespace Chibi
         // Moves whatever is on screen. Pictures are only redrawn when their state changes.
         void PlaceHud()
         {
-            if(hidden || !started) return;
+            if(hidden || barHidden || !started) return;
             if(beam.Enabled) { DrawTube();return; }
             if(open) { plate.Place(skin,Left+Width/2,Bottom+inset/2,192,false);return; }
             RefreshHud();
@@ -347,11 +352,18 @@ namespace Chibi
                 live ? Style.Ink : taps.Enabled ? Style.Clay : Style.Cream,live ? Style.Clay : Style.Ink,
                 listening ? Style.Clay : Style.Edge,listening,false);
             textOrb.Look("T","Georgia",FontStyle.Bold|FontStyle.Italic,Style.Cream,Style.Ink,Style.Edge,false,draft);
-            string micTip=listening ? voiceLabel+"\nMikrofonu kapat" : "Tek tık   ·   Mavi diye seslen\nÇift tık   ·   Şimdi konuş";
+            string micTip=(Dictation.UseAgy ? "AGY · Google’a gider" : "Yerel")+
+                (listening ? "\n"+voiceLabel : "\nTek tık · Mavi de   Çift tık · Konuş");
+            if(!listening && notice!=null && notice.StartsWith("Ses hatası")) micTip=notice;
             string textTip=(notice!=null ? notice+"\n" : "")+(draft ? "Taslağı gözden geçir" : "Yaz");
             Tip(micOrb.Window,micTip);Tip(mic,micTip);Tip(textOrb.Window,textTip);
             micOrb.Window.AccessibleName=listening ? "Mikrofonu kapat" : "Mikrofon";
             textOrb.Window.AccessibleName=draft ? "Taslağı gözden geçir" : "Yaz";
+            if(inTray && !barHidden && !hidden)
+            {
+                trayMic.Update(micOrb.Face,micTip);
+                trayText.Update(textOrb.Face,draft ? "Taslağı gözden geçir" : open ? "Yazı çubuğunu kapat" : "Mesaj yaz");
+            }
             if(!Compact) return;
             int x=Left+Width/2,y=Top+Height/2+orb/2,step=(orb+space)/2;
             micOrb.Place(x-step,y);textOrb.Place(x+step,y);

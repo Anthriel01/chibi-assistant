@@ -19,6 +19,14 @@ namespace Chibi
         [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr hdc);
         [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window,IntPtr after,
+            int x,int y,int width,int height,uint flags);
+        internal void Behind(Sprite other)
+        {
+            // Keep position, size and keyboard focus. Only reorder our own actor windows.
+            const uint flags=0x0001|0x0002|0x0010|0x0200;
+            SetWindowPos(Handle,other.Handle,0,0,0,0,flags);
+        }
         [StructLayout(LayoutKind.Sequential)]
         struct Info
         {
