@@ -279,7 +279,7 @@ class SceneReel
         {
             selected.AddRange(new[]
             {
-                Scene.Duel, Scene.Pizza, Scene.Doors,
+                Scene.Duel, Scene.Pizza, Scene.Doors, Scene.Reunion, Scene.Hideaway, Scene.Roll,
                 Scene.Aard, Scene.Igni, Scene.Quen, Scene.Yrden, Scene.Axii
             });
         }
@@ -356,10 +356,11 @@ class SceneReel
             {
                 calls.Add(new DrawCall { Actor = actor, Cel = cel, X = x, Up = up, Size = size, Flip = flip });
             });
-            scenes.Current = job.Scene; scenes.Style = job.Style; scenes.FacesLeft = articulated;
+            scenes.Current = job.Scene; scenes.Style = job.Style; scenes.Mavi = scenes.FacesLeft = articulated;
+            scenes.PixelArt = art.PixelArt;
             scenes.ArrivalPose = opt.Rest == Cel.Stand ? Cel.Sit : opt.Rest; scenes.Rest = opt.Rest;
             scenes.Left = layout.Left; scenes.Right = layout.Right;
-            var rest = new DrawCall { Actor = 0, Cel = opt.Rest, Size = opt.Rest == Cel.Stand ? 1 : .88 };
+            var rest = new DrawCall { Actor = 0, Cel = opt.Rest, Size = opt.Rest == Cel.Stand ? 1 : .88, Flip = scenes.RestFlip(opt.Rest) };
             int homeX = (int)Math.Round(StageHeight * (layout.Right >= layout.Left ? NearMargin : FarMargin));
             int homeY = (int)Math.Round(StageHeight * UpMax);
             using (var ffmpeg = System.Diagnostics.Process.Start(start))
@@ -380,10 +381,12 @@ class SceneReel
                         {
                             ended = t; calls.Clear();
                             rest.Cel = job.Scene == Scene.Axii ? Cel.Sleep : Cel.Sit;
+                            rest.Flip = scenes.RestFlip(rest.Cel);
                             rest.Size = .88;
                         }
                     }
-                    if (calls.Count == 0 && (t < 0 || !alive)) calls.Add(rest);
+                    if (!alive && job.Scene == Scene.Hideaway) scenes.Perch();
+                    else if (calls.Count == 0 && (t < 0 || !alive)) calls.Add(rest);
                     for (int c = 0; c < calls.Count; c++) { DrawCall dc = calls[c]; dc.FrameTime = scenes.FrameTime; calls[c] = dc; }
                     RenderStageFrame(g, width, height, homeX, homeY, layout, job.Scene, calls, art, puppet, articulated);
                     g.Flush();
@@ -541,7 +544,8 @@ class SceneReel
                     scenes.Rest = opt.Rest;
                     scenes.Left = layout.Left;
                     scenes.Right = layout.Right;
-                    scenes.FacesLeft = articulated;
+                    scenes.Mavi = scenes.FacesLeft = articulated;
+                    scenes.PixelArt = art.PixelArt;
                     bool alive = scenes.Play(t);
                     double frameTime = scenes.FrameTime;
                     for (int ci = 0; ci < calls.Count; ci++)
@@ -604,11 +608,11 @@ class SceneReel
             }
         }
 
-        // Match Theatre drawing order: actors 0..7, except Doors brings Star (actor 0) to foreground.
+        // Match the foreground ordering of the live windows, including the dust cloud and perched guest.
         calls.Sort(delegate(DrawCall a, DrawCall b)
         {
-            int za = scene == Scene.Doors && a.Actor == 0 ? 100 : a.Actor;
-            int zb = scene == Scene.Doors && b.Actor == 0 ? 100 : b.Actor;
+            int za = a.Actor + 10 * (a.Actor == 0 ? 0 : Scenes.Layer(scene,a.Actor));
+            int zb = b.Actor + 10 * (b.Actor == 0 ? 0 : Scenes.Layer(scene,b.Actor));
             return za.CompareTo(zb);
         });
 
@@ -624,7 +628,12 @@ class SceneReel
                 call.Cel == Cel.Wave || call.Cel == Cel.Jump || call.Cel == Cel.Laugh ||
                 call.Cel == Cel.Run || call.Cel == Cel.Stride || call.Cel == Cel.Stand || call.Cel == Cel.Blink);
 
-            if (rig)
+            if (art.PixelArt && call.Cel==Cel.Wave && art.Measure(call.Cel)==PixelWave.FrameSize)
+            {
+                var size=PixelWave.SizeAt(scale);
+                PixelWave.Draw(g,art[call.Cel],px-size.Width/2,py-size.Height,size,call.Flip,call.FrameTime);
+            }
+            else if (rig)
             {
                 int w = Math.Max(1, Puppet.Width * scale / 192);
                 int h = Math.Max(1, Puppet.Height * scale / 192);
@@ -644,9 +653,10 @@ class SceneReel
                 int h = Math.Max(1, (int)(frame.Height * ratio));
                 int dstX = px - w / 2;
                 int dstY = py - h;
-                double angle = call.Cel == Cel.Ball ? call.FrameTime * 330.0 : 0.0;
+                double angle = Scenes.Spin(call.Cel,call.FrameTime);
 
                 GraphicsState saved = g.Save();
+                if (art.PixelArt && call.Cel<Cel.Dragon) g.InterpolationMode=InterpolationMode.NearestNeighbor;
                 g.TranslateTransform(dstX, dstY);
                 if (call.Flip)
                 {
@@ -718,10 +728,10 @@ class SceneReel
     static void PrintUsage()
     {
         Console.WriteLine("Usage: SceneReel.exe [options]");
-        Console.WriteLine("  --scene <default|all|signs|Name[,Name...]>  Scene(s) to render (default: Duel 0..4, Pizza, Doors, Aard..Axii)");
+        Console.WriteLine("  --scene <default|all|signs|Name[,Name...]>  Default: Duel, Pizza, Doors, Reunion, Hideaway, Roll, Signs");
         Console.WriteLine("  --style <n|a..b|n,m|all>                    Duel style index/range (default: 0..4)");
         Console.WriteLine("  --out <folder>                              Output folder for PNG contact sheets (default: build\\review)");
-        Console.WriteLine("  --pack <Mavi|Poyraz|path>                   Hero pack name or folder (default: Mavi)");
+        Console.WriteLine("  --pack <Mavi|Poyraz|Kivilcim|path>          Hero pack name or folder (default: Mavi)");
         Console.WriteLine("  --rest <Sit|Think|Sleep|Stand>              Initial hero rest pose (default: Sit)");
         Console.WriteLine("  --frames <2..24>                            Frames per mirrored layout (default: 10)");
         Console.WriteLine("  --film <10..60>                             MP4 per side, in frames/sec (requires ffmpeg on PATH)");

@@ -27,6 +27,16 @@ Mavi'yi sürükleyerek taşı. Her tıklama tek bir tepki başlatır. Sağ tıkl
 
 Geralt’ın beş işaretini de **Sahne oynat** menüsünden deneyebilirsin. Aard rüzgâr estirir, Igni şeker kızartır, Quen topu sektirir, Yrden hayaleti tuzağa düşürür ve Axii Mavi’yi uyutur.
 
+**Karakter → Kıvılcım · Piksel** ile gözlüklü tamirciye geçebilirsin. Kıvılcım’ın dinlenme, koşu, düello ve kostüm değişimleri için 32 piksel çizimi var. Karakter değişse de mikrofonu uyandıran sözcük “Mavi” olarak kalır.
+
+| Sahne oynat | Ne olur? |
+|---|---|
+| Nel · Kucaklaşma | Nel koşup atlar. Toz bulutu dağılınca Mavi ile yerde sarılıp gülerler ve vedalaşırlar. |
+| Küçük Nel · Saklambaç | Ejderhadan kaçan Nel saklanır. Tehlike geçince karakterin başına oturur. Sonraki sahneye veya elle seçilen poza kadar orada kalır. |
+| Mango · Yuvarlanan pangolin | Mango top gibi kıvrılır, tekmeyle yuvarlanıp geri gelir ve yeniden açılır. |
+
+İkili sarılma ve korunma çizimleri Mavi’ye özeldir. Diğer paketler bu sahnelerde kendi pozlarıyla Nel’in yanında görünür.
+
 İlk otomatik sahne 6–9 dakika etkileşimsiz kaldıktan sonra başlar. Sonrakiler arasında 12–18 dakika bekler. Mavi bu sırada oturur, düşünür veya uyur. Dinlenme pozu 3–5 dakikada bir değişir. Dinlenirken göz kırpma zamanlayıcısı çalışmaz.
 
 ## Kendi karakterin
@@ -42,7 +52,7 @@ Pozlar için portreyi kaldır ve 4 × 4 eşit hücreli bir `hero.png` hazırla. 
 | 3 | Otur, düşün, uyu, esne | Dön, büyü yap, büyücü, prens |
 | 4 | Koş, uzun adım, yürü, soluklan | Bozulma, kırmızı, piksel, tekme |
 
-Örnekler `assets/Mavi` ve `assets/Poyraz` altında. Eklemli hareketler Mavi'nin belirli pozlarına göre ayarlandı. Özel paketler kendi pozlarını kullanır.
+Örnekler `assets/Mavi`, `assets/Poyraz` ve `assets/Kivilcim` altında. Eklemli hareketler Mavi'nin belirli pozlarına göre ayarlandı. Özel paketler kendi pozlarını kullanır.
 
 ### Konuk paketleri
 
@@ -53,7 +63,9 @@ Pozlar için portreyi kaldır ve 4 × 4 eşit hücreli bir `hero.png` hazırla. 
 .\build.ps1 -Test -Run
 ```
 
-Desteklenen adlar `dragon`, `rabbit`, `cat`, `raven`, `fox`, `pizza`, `dante` ve `geralt`. İçe aktarılan dosya paylaşılan `assets/` klasörüne yazılır. Geralt paketinde tüm pozlar sola bakar. İlk sırada duruş, iki adım ve Quen, ikinci sırada Aard, Igni, Yrden ve Axii yer alır.
+Desteklenen konuk adları `dragon`, `rabbit`, `cat`, `raven`, `fox`, `pizza`, `dante`, `geralt`, `nel`, `little-nel` ve `mango`. İçe aktarılan dosya paylaşılan `assets/` klasörüne yazılır. Geralt paketinde tüm pozlar sola bakar. İlk sırada duruş, iki adım ve Quen, ikinci sırada Aard, Igni, Yrden ve Axii yer alır.
+
+Yeşil fonu kaldırmak için `-GreenScreen`, fuşya fonu kaldırmak için `-MagentaScreen` kullan. Seçtiğin renk karakterin üzerinde bulunmamalı. Kıvılcım’ın kare biçimli 4 × 4 paketlerini güncellerken `-Name Kivilcim` temel pozları, `-Name Kivilcim -Action` ise aksiyon pozlarını seçer.
 
 ### Taşınabilir paket
 

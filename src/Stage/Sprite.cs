@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -113,7 +114,18 @@ namespace Chibi
             Present(new Point(x-size.Width/2,baseline-size.Height),size);
         }
 
-        public void Place(Bitmap frame,int x,int baseline,int scale,bool flip,bool moving=false,double angle=0)
+        public void Wave(Bitmap frame,int x,int baseline,int scale,bool flip,double time)
+        {
+            var size=PixelWave.SizeAt(scale);
+            Allocate(size);
+            last=null;
+            g.ResetTransform();
+            g.Clear(Color.Transparent);
+            PixelWave.Draw(g,frame,0,0,size,flip,time);
+            Present(new Point(x-size.Width/2,baseline-size.Height),size);
+        }
+
+        public void Place(Bitmap frame,int x,int baseline,int scale,bool flip,bool moving=false,double angle=0,bool pixelArt=false)
         {
             if(Visible && !moving && last==frame && lastSize==scale && lastFlip==flip && angle==lastAngle)
             {
@@ -127,6 +139,8 @@ namespace Chibi
                 var dst=new Point(x-size.Width/2,baseline-size.Height);
                 Allocate(size);
                 g.ResetTransform();
+                g.InterpolationMode=pixelArt ? InterpolationMode.NearestNeighbor : InterpolationMode.Bilinear;
+                g.PixelOffsetMode=pixelArt ? PixelOffsetMode.Half : PixelOffsetMode.Default;
                 g.Clear(Color.Transparent);
                 if(flip){g.TranslateTransform(size.Width,0);g.ScaleTransform(-1,1);}
                 if(angle!=0)

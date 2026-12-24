@@ -44,9 +44,39 @@ internal class DuelTests
         bool[,] mask;
         if(masks.TryGetValue(cel,out mask)) return mask;
         Bitmap frame=art[cel];
-        mask=new bool[frame.Width,frame.Height];
-        for(int y=0;y<frame.Height;y++)
-        for(int x=0;x<frame.Width;x++) mask[x,y]=frame.GetPixel(x,y).A>128;
+        int w=frame.Width, h=frame.Height;
+        var raw=new bool[w,h];
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++) raw[x,y]=frame.GetPixel(x,y).A>128;
+        // Keep only the main connected figure so detached sparks/motion lines never count as contact.
+        var comp=new int[w,h];
+        var qx=new int[w*h];
+        var qy=new int[w*h];
+        int bestId=0, bestSize=0, nextId=0;
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            if(!raw[x,y] || comp[x,y]!=0) continue;
+            int id=++nextId, head=0, tail=0;
+            comp[x,y]=id; qx[tail]=x; qy[tail]=y; tail++;
+            while(head<tail)
+            {
+                int cx=qx[head], cy=qy[head]; head++;
+                for(int dy=-1;dy<=1;dy++)
+                for(int dx=-1;dx<=1;dx++)
+                {
+                    int nx=cx+dx, ny=cy+dy;
+                    if(nx>=0 && nx<w && ny>=0 && ny<h && raw[nx,ny] && comp[nx,ny]==0)
+                    {
+                        comp[nx,ny]=id; qx[tail]=nx; qy[tail]=ny; tail++;
+                    }
+                }
+            }
+            if(tail>bestSize) { bestSize=tail; bestId=id; }
+        }
+        mask=new bool[w,h];
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++) mask[x,y]=comp[x,y]==bestId;
         return masks[cel]=mask;
     }
 
@@ -206,11 +236,42 @@ internal class DuelTests
             var guest=Solid(art,hit[1]);
             Check((int)hit[1].Cel-(int)Sheet(style)==2,"No outstretched blade in "+name);
             Check(hit[0].Cel==(round%2==0 ? Cel.Block : Cel.Strike),"Wrong answer in "+name);
-            // The motion lines above the parry do not count as a sword.
-            hero.RemoveWhere(delegate(long p){ return hit[0].Cel==Cel.Block && (int)(p>>20)-4096<-156; });
+            Check(Math.Abs(hit[0].X-hit[1].X)>=.95,"Centers too close in "+name);
             Check(Near(hero,guest,3),"Blades missed in "+name);
             int crossed=Overlap(hero,guest);
             Check(crossed<320,"Blade went through the body in "+name+": "+crossed);
+        }
+    }
+
+    static void VerifyClockwork(Art art,double left)
+    {
+        string side=left<5 ? "right" : "left";
+        var target=new Shot[2];
+        var play=Stage(Scene.Clockwork,0,left,Cel.Sit,target);
+        bool sawFencer=false, sawLunge=false, alive=true;
+        for(int f=0;f<400;f++)
+        {
+            var shot=Capture(play,target,f/60.0,out alive);
+            if(!alive) break;
+            if(shot[0].Seen && shot[1].Seen)
+            {
+                Check(Math.Abs(shot[0].X-shot[1].X)>=.95,"Clockwork centers too close on "+side);
+                if(shot[1].Cel==Cel.Fencer) sawFencer=true;
+                if(shot[1].Cel==Cel.Lunge) sawLunge=true;
+            }
+        }
+        Check(!alive && sawFencer && sawLunge,"Clockwork missing pose or endless on "+side);
+        for(int phase=2;phase<=5;phase++)
+        {
+            string name="Clockwork phase "+phase+" "+side;
+            var hit=Capture(play,target,(phase+.5)*.62,out alive);
+            Check(hit[1].Cel==Cel.Fencer,"Expected pointy Fencer at impact in "+name+", got "+hit[1].Cel);
+            Check(hit[0].Cel==(phase%2==0 ? Cel.Block : Cel.Strike),"Wrong hero pose in "+name);
+            var hero=Solid(art,hit[0]);
+            var guest=Solid(art,hit[1]);
+            Check(Near(hero,guest,3),"Clockwork blades missed in "+name);
+            int crossed=Overlap(hero,guest);
+            Check(crossed<320,"Clockwork blade went through body in "+name+": "+crossed);
         }
     }
 
@@ -263,6 +324,7 @@ internal class DuelTests
                     VerifyContact(art,style,left);
                 }
                 VerifyMotion(art,boots,Scene.Pizza,0,left);
+                VerifyClockwork(art,left);
             }
         }
         VerifyRotation();

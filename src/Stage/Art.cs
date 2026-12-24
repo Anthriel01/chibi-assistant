@@ -19,7 +19,8 @@ namespace Chibi
         Dragon, Sniff, Fly, Gallop, Cat, Stalk, Leap, Ball,
         Courier, Flower, Fencer, Lunge, Shut, Open, Mirror, Ghost,
         Rival, Wind=64, Fire, Shield, Trap, Halo, Candy, Toast, Bunny,
-        Drake=80, Hare=88, Kit=96, Raven=104, Pizza=112, Fox=120, FencerHD=128, Witcher=136
+        Drake=80, Hare=88, Kit=96, Raven=104, Pizza=112, Fox=120, FencerHD=128, Witcher=136,
+        Nel=144, LittleNel=152, Mango=160
     }
 
     // Frames live as small PNGs (packed by scripts/pack.ps1, or sliced here for custom folders) and are
@@ -28,10 +29,11 @@ namespace Chibi
     internal sealed class Art : IDisposable
     {
         internal const int FrameSize = 192;
-        internal static readonly string[] Guests={"dragon","rabbit","cat","raven","pizza","fox","dante","geralt"};
+        internal static readonly string[] Guests={"dragon","rabbit","cat","raven","pizza","fox","dante","geralt","nel","little-nel","mango"};
         static readonly int Count = (int)Cel.Drake+Guests.Length*8;
         const int Capacity = 16;
-        static readonly Cel[] GuestDefaults={Cel.Dragon,Cel.Bunny,Cel.Cat,Cel.Ghost,Cel.Rival,Cel.Courier,Cel.Rival,Cel.Bunny};
+        static readonly Cel[] GuestDefaults={Cel.Dragon,Cel.Bunny,Cel.Cat,Cel.Ghost,Cel.Rival,Cel.Courier,Cel.Rival,Cel.Bunny,
+            Cel.Courier,Cel.Bunny,Cel.Bunny};
         const int Opaque = 64;
         const int MaxTracedPixels = 2560 * 2560;
         const string PackVersion = "chibi-pack-1";
@@ -49,6 +51,11 @@ namespace Chibi
         static string CacheRoot { get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "cache"); } }
         public bool HasRival { get { return sources[(int)Cel.Rival] != null; } }
         public bool HasActions { get { return sources[(int)Cel.Cheer] != null; } }
+        public bool PixelArt { get; private set; }
+        static bool IsPixelPack(string folder)
+        {
+            return String.Equals(new DirectoryInfo(folder).Name,"Kivilcim",StringComparison.OrdinalIgnoreCase);
+        }
         public Bitmap this[Cel cel]
         {
             get
@@ -72,6 +79,7 @@ namespace Chibi
 
         public Art(string folder)
         {
+            PixelArt=IsPixelPack(folder);
             try
             {
                 string single = Path.Combine(folder, "portrait.png");
@@ -180,7 +188,7 @@ namespace Chibi
             if (Attach(path, offset)) return;
             if (!required && !File.Exists(path)) return;
             using (Bitmap sheet = Open(path))
-                Slice(sheet, offset, delegate(int i, Bitmap frame) { Store(offset+i, frame); });
+                Slice(sheet, offset, PixelArt && offset<32, delegate(int i, Bitmap frame) { Store(offset+i, frame); });
             // The sheet-sized scratch buffers would otherwise linger on the large object heap.
             GC.Collect();
         }
@@ -234,7 +242,7 @@ namespace Chibi
             int mask = 0;
             Directory.CreateDirectory(folder);
             using (Bitmap sheet = Open(sheetPath))
-                Slice(sheet, offset, delegate(int i, Bitmap frame) {
+                Slice(sheet, offset, offset<32 && IsPixelPack(Path.GetDirectoryName(sheetPath)), delegate(int i, Bitmap frame) {
                     if (frame == null) return;
                     sizes[i] = frame.Size;
                     using (frame) frame.Save(FramePath(folder, i), ImageFormat.Png);
@@ -273,14 +281,14 @@ namespace Chibi
 
         // Emits every cell's trimmed frame (null when empty). Straight gutters cut limbs and blades that reach
         // over them, so each connected shape goes as a whole to the cell holding most of it.
-        static void Slice(Bitmap sheet, int offset, Action<int,Bitmap> emit)
+        static void Slice(Bitmap sheet, int offset, bool pixelArt, Action<int,Bitmap> emit)
         {
             int w = sheet.Width, h = sheet.Height;
             Rectangle[] cells = Cells(w, h, offset);
             if ((long)w*h > MaxTracedPixels)
             {
                 for (int c=0; c<cells.Length; c++)
-                    using (Bitmap cell = sheet.Clone(cells[c], PixelFormat.Format32bppArgb)) emit(c, Fit(cell, FrameSize));
+                    using (Bitmap cell = sheet.Clone(cells[c], PixelFormat.Format32bppArgb)) emit(c, Fit(cell, FrameSize,pixelArt));
                 return;
             }
             var pixels = new int[w*h];
@@ -315,7 +323,7 @@ namespace Chibi
                         }
                     }
                     finally { shape.UnlockBits(bits); }
-                    emit(c, Fit(shape, FrameSize));
+                    emit(c, Fit(shape, FrameSize,pixelArt));
                 }
             }
         }
@@ -371,7 +379,7 @@ namespace Chibi
                 }
             return tail;
         }
-        static Bitmap Fit(Bitmap src, int size)
+        static Bitmap Fit(Bitmap src, int size,bool pixelArt=false)
         {
             int w=src.Width, h=src.Height, l=w, r=-1, t=h, b=-1;
             var data=src.LockBits(new Rectangle(0,0,w,h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
@@ -395,7 +403,8 @@ namespace Chibi
             Bitmap output=new Bitmap(Math.Max(1,(int)Math.Round(width*scale)),Math.Max(1,(int)Math.Round(height*scale)),PixelFormat.Format32bppPArgb);
             using (var g=Graphics.FromImage(output))
             {
-                g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                g.InterpolationMode=pixelArt ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBicubic;
+                if(pixelArt) g.PixelOffsetMode=PixelOffsetMode.Half;
                 g.DrawImage(src,new Rectangle(Point.Empty,output.Size),l,t,width,height,GraphicsUnit.Pixel);
             }
             return output;

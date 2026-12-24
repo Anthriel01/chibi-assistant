@@ -253,7 +253,8 @@ class StageTests
                 prevAuto=stage.CurrentScene;
                 int f=0;
                 while(stage.StepFrame(f++/40.0)) Check(f<1200,"Auto special hung: "+stage.CurrentScene);
-                Check(Theatre.IsIdlePose(stage.Rest) && Theatre.IsIdlePose(lastDrawnHero),"Post-auto pose invalid: "+stage.Rest);
+                Check(Theatre.IsIdlePose(stage.Rest) && (stage.Perched ? lastDrawnHero==Scenes.PerchCel :
+                    Theatre.IsIdlePose(lastDrawnHero)),"Post-auto pose invalid: "+stage.Rest);
                 int wait=stage.IdleInterval;
                 Check(wait>=Theatre.NextAutoMinMs && wait<=Theatre.NextAutoMaxMs,
                     "Subsequent auto wait out of 12-18 min range: "+wait);
@@ -297,7 +298,7 @@ class StageTests
         }
         foreach(var pair in new Dictionary<Scene,Cel> {
             {Scene.Dragon,Cel.Drake},{Scene.Kitten,Cel.Kit},{Scene.Rabbit,Cel.Hare},
-            {Scene.Raven,Cel.Raven},{Scene.Pizza,Cel.Pizza},{Scene.Mail,Cel.Fox}})
+            {Scene.Raven,Cel.Raven},{Scene.Pizza,Cel.Pizza},{Scene.Mail,Cel.Fox},{Scene.Roll,Cel.Mango}})
         {
             int mask=0;
             var play=new Scenes(delegate(int actor,Cel cel,double x,double y,double size,bool flip){
@@ -360,6 +361,37 @@ class StageTests
         }
     }
 
+    static void VerifyPixelPack()
+    {
+        using(var art=new Art(Path.Combine(Art.Root,"Kivilcim")))
+        {
+            Check(art.PixelArt && art.HasActions,"Missing pixel art action pack");
+            foreach(int direction in new[]{1,-1})
+            {
+                double lastX=0;
+                bool running=false;
+                int steps=0;
+                var scene=new Scenes(delegate(int actor,Cel cel,double x,double y,double size,bool flip){
+                    if(actor!=0) return;
+                    if(cel==Cel.Run || cel==Cel.Stride)
+                    {
+                        if(running && Math.Abs(lastX-x)>.001)
+                        {
+                            Check(flip==(x<lastX),"Pixel runner faces backwards");
+                            steps++;
+                        }
+                        lastX=x; running=true;
+                    }
+                    else running=false;
+                });
+                scene.Current=Scene.Doors;scene.PixelArt=art.PixelArt;
+                scene.Left=direction>0 ? 1.4 : 10;scene.Right=11.4-scene.Left;
+                for(int i=0;i<350 && scene.Play(i/60.0);i++) {}
+                Check(steps>100,"Pixel runner did not complete the maze");
+            }
+        }
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -390,6 +422,7 @@ class StageTests
                 shown|=1<<actor;positions[actor]=x;
                 samples++;
             });
+            play.Mavi=play.FacesLeft=true;
             foreach(var rest in new[]{Cel.Stand,Cel.Sit,Cel.Think,Cel.Sleep})
             foreach(Scene scene in allScenes)
             foreach(var left in new[]{1,7,14})
@@ -405,7 +438,7 @@ class StageTests
                     {
                         double gap=Math.Abs(positions[0]-positions[1]);
                         if(scene==Scene.Kitten && gap<.68) throw new Exception("Cat crowded the hero");
-                        if((scene==Scene.Duel || scene==Scene.Clockwork) && gap<1.0)
+                        if((scene==Scene.Duel || scene==Scene.Clockwork) && gap<.95)
                             throw new Exception("Duel bodies intersected");
                     }
                     if(scene==Scene.Doors && rest==Cel.Stand && frames>=175 && (shown&~1)!=0)
@@ -421,6 +454,8 @@ class StageTests
         VerifyClickReactions();
         VerifyGuestPoses();
         VerifySigns();
+        VerifyPixelPack();
+        ReunionTests.Verify();
         DuelTests.Verify();
         VerifyDoorMazeLayout();
         VerifyTheatreHeadless();

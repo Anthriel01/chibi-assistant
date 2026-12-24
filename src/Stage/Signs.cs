@@ -47,13 +47,17 @@ namespace Chibi
                         p<2.84 ? Run(t) : Cel.Pant,-s*Backstep(.76)*blow,.52*Arc((p-.4)/.72),p>=1.48 ? s>0 : s<0);
                     break;
                 case Scene.Igni:
-                    Hero(p<1.8 ? Cel.Stand : p<2.4 ? Cel.Startle : Cel.Cheer,0,0,s<0);
-                    if(p<3.62) show(2,p<1.8 ? Cel.Candy : Cel.Toast,(p<1.8 ? .59 : .60)*s,
-                        .29+.014*Math.Sin(p*4),(p<1.8 ? .68 : .70)*Enter(p)*Leave(p-2.62),s<0);
+                    Hero(p<2.76 ? Cel.Cheer : Cel.Laugh,0,0,s<0);
+                    if(p<2.76)
+                    {
+                        // Pin the handle to the raised hand, including while the treat scales in and out.
+                        double stick=(p<1.8 ? .74 : .76)*Enter(p)*Leave(p-1.76);
+                        show(2,p<1.8 ? Cel.Candy : Cel.Toast,(.16+stick/2)*s,.41-.15*stick,stick,s<0);
+                    }
                     if(p>.1 && p<1.95)
                     {
                         // The narrow end of the flame stays on the palm; the plume grows toward the treat.
-                        double length=(.295+.016*Math.Sin(p*20))*Math.Max(.06,Ease((p-.1)/.34)*(1-Ease((p-1.73)/.22)));
+                        double length=(.315+.016*Math.Sin(p*20))*Math.Max(.06,Ease((p-.1)/.34)*(1-Ease((p-1.73)/.22)));
                         show(3,Cel.Fire,(1.18-length/2)*s,.395-.27*length,length,s<0);
                     }
                     break;

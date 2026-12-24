@@ -106,6 +106,11 @@ class AtlasTests
         }
         using(var art=new Art(Path.Combine(Art.Root,"Poyraz")))
             poses+=VerifySheet(art,Path.Combine("Poyraz","hero"),(int)Cel.Stand,16,true);
+        using(var art=new Art(Path.Combine(Art.Root,"Kivilcim")))
+        {
+            poses+=VerifySheet(art,Path.Combine("Kivilcim","hero"),(int)Cel.Stand,16,true);
+            poses+=VerifySheet(art,Path.Combine("Kivilcim","action"),(int)Cel.Cheer,16,true);
+        }
         Console.WriteLine("All {0} poses matched packed frames before and after trimming, without a backdrop.",poses);
     }
 }

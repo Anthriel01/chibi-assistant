@@ -5,6 +5,41 @@ using System.Drawing.Imaging;
 
 namespace Chibi
 {
+    // Kıvılcım's open hand is a separate joint on the original 133 x 192 wave frame.
+    internal static class PixelWave
+    {
+        internal static readonly Size FrameSize=new Size(133,192);
+        static readonly Point[] Hand={new Point(105,53),new Point(133,53),new Point(133,88),
+            new Point(115,88),new Point(105,78)};
+
+        internal static Size SizeAt(int scale) { return new Size(Math.Max(1,151*scale/192),scale); }
+
+        internal static void Draw(Graphics g,Bitmap art,int x,int y,Size size,bool flip,double t)
+        {
+            var state=g.Save();
+            g.InterpolationMode=InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
+            g.TranslateTransform(x+size.Width*.5f,y);
+            float ratio=size.Height/192f;
+            g.ScaleTransform(flip ? -ratio : ratio,ratio);
+            g.TranslateTransform(-66,0);
+            using(var hand=new GraphicsPath())
+            {
+                hand.AddPolygon(Hand);
+                var body=g.Save();
+                g.SetClip(hand,CombineMode.Exclude);
+                g.DrawImage(art,0,0,133,192);
+                g.Restore(body);
+                g.TranslateTransform(110,82);
+                g.RotateTransform((float)(12*Math.Sin(14*t)));
+                g.TranslateTransform(-110,-82);
+                g.SetClip(hand,CombineMode.Intersect);
+                g.DrawImage(art,0,0,133,192);
+            }
+            g.Restore(state);
+        }
+    }
+
     // Cut-out animation. Each joint has a pivot in the source cel and a parent-space
     // attachment. Nothing changes the shape of the source art when a joint bends.
     internal sealed class Puppet : IDisposable

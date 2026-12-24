@@ -17,7 +17,7 @@ foreach($file in 'ChibiAssistant.exe','Chibi.Vosk.exe'){
 foreach($file in 'setup-voice.ps1','setup-dictation.ps1'){
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $tools
 }
-foreach($file in 'Mavi\hero','Mavi\action','Poyraz\hero','guests','duel','spells','dragon','cat','rabbit','raven','pizza','fox','dante','geralt'){
+foreach($file in 'Mavi\hero','Mavi\action','Poyraz\hero','Kivilcim\hero','Kivilcim\action','guests','duel','spells','dragon','cat','rabbit','raven','pizza','fox','dante','geralt','nel','little-nel','mango'){
     $dest=Join-Path $art "$file.png"
     New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $root "assets\$file.png") -Destination $dest

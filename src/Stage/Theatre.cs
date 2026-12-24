@@ -91,6 +91,8 @@ namespace Chibi
         int mask, visibleMask, costume;
         int lastIdleWait=-1, lastSettleWait=-1;
         bool paused, automatic, hasPlayedAuto, idleCooldown;
+        // The child stays on the hero's head until another scene starts or a resting pose is chosen.
+        bool perched;
         public Point Home;
         public int Height=148;
         public Cel Rest { get; private set; }
@@ -101,6 +103,8 @@ namespace Chibi
         internal int SettleInterval { get { return settle.Interval; } }
         internal Scene CurrentScene { get { return scenes.Current; } }
         internal int VisibleMask { get { return visibleMask; } }
+        internal bool Perched { get { return perched; } }
+        internal bool Settling { get { return settle.Enabled; } }
 
         public Theatre(string folder, Action<bool> busy) : this(folder, busy, null) { }
 
@@ -114,17 +118,21 @@ namespace Chibi
             clickBag=new ShuffleBag(ClickReactions);
             specialBag=new ShuffleBag(BuildAutoSpecials());
             Load(folder);
-            release.Tick+=delegate {
-                release.Stop();
-                if(Playing) return;
-                if(puppet!=null) { puppet.Dispose(); puppet=null; }
-                for(int i=1;i<actors.Length;i++)
-                    if(actors[i]!=null) {actors[i].Dispose();actors[i]=null;}
-                art.Trim(Rest);
-            };
+            release.Tick+=delegate { StepRelease(); };
             animation.Tick+=delegate { Frame(); };
             idle.Tick+=delegate { StepIdle(); };
             settle.Tick+=delegate { StepSettle(); };
+        }
+
+        internal void StepRelease()
+        {
+            release.Stop();
+            if(Playing) return;
+            if(puppet!=null) { puppet.Dispose(); puppet=null; }
+            // Guests that belong to the resting picture keep their window.
+            for(int i=1;i<actors.Length;i++)
+                if(actors[i]!=null && (visibleMask&(1<<i))==0) {actors[i].Dispose();actors[i]=null;}
+            art.Trim(perched && scenes.Mavi ? Scenes.PerchCel : Rest);
         }
 
         static Scene[] BuildAutoSpecials()
@@ -156,6 +164,8 @@ namespace Chibi
                 && next.HasActions && next.Measure(Cel.Stand)==new Size(117,192)
                 && next.Measure(Cel.Run).Width>=135 && next.Measure(Cel.Run).Width<=149;
             scenes.FacesLeft=articulated;
+            scenes.Mavi=articulated;
+            scenes.PixelArt=next.PixelArt;
             if(art!=null) art.Dispose();
             art=next;
             Pack=folder;
@@ -253,7 +263,7 @@ namespace Chibi
         public void Reset()
         {
             hasPlayedAuto=false;
-            Schedule(Cel.Sit,false);
+            Schedule(perched ? Rest : Cel.Sit,false);
         }
 
         void Schedule(Cel rest,bool cooldown)
@@ -262,30 +272,42 @@ namespace Chibi
             if(paused) return;
             Rest=NormalizeIdle(rest);
             idleCooldown=cooldown;
-            HideUnused(1);
+            HideUnused(perched ? scenes.PerchMask : 1);
             Still();
             busy(false);
             idle.Interval=NextIdleDelay(cooldown);
             settle.Interval=NextRestDelay();
-            idle.Start(); settle.Start();
+            idle.Start();
+            if(!perched) settle.Start();
             release.Start();
         }
 
         public void Pose(Cel cel)
         {
+            perched=false;
             Schedule(NormalizeIdle(cel),hasPlayedAuto); settle.Stop();
         }
 
         void Still()
         {
             Rest=NormalizeIdle(Rest);
-            DrawActor(0,Rest,0,0,.88,false);
+            if(scenes.PixelArt) UpdateBounds();
+            if(perched) { scenes.Perch();return; }
+            DrawActor(0,Rest,0,0,.88,scenes.RestFlip(Rest));
+        }
+
+        void UpdateBounds()
+        {
+            var area=Screen.FromPoint(Home).WorkingArea;
+            scenes.Left=(double)(Home.X-area.Left)/Height;
+            scenes.Right=(double)(area.Right-Home.X)/Height;
         }
 
         public void Play(Scene which,bool fromIdle=false,int duelStyle=-1)
         {
             if(paused) return;
             automatic=fromIdle;
+            perched=false;
             if(fromIdle) hasPlayedAuto=true;
             bool interrupted=Playing;
             StopTimers();
@@ -300,9 +322,7 @@ namespace Chibi
                 scenes.Style=duelStyle>=0 && duelStyle<Scenes.DuelStyles.Length ? duelStyle : costume;
                 costume=(scenes.Style+1)%Scenes.DuelStyles.Length;
             }
-            var area=Screen.FromPoint(Home).WorkingArea;
-            scenes.Left=(double)(Home.X-area.Left)/Height;
-            scenes.Right=(double)(area.Right-Home.X)/Height;
+            UpdateBounds();
             busy(true);
             clock.Restart();
             animation.Start(); Frame();
@@ -316,7 +336,7 @@ namespace Chibi
 
         internal void StepSettle()
         {
-            if(paused || Playing) return;
+            if(paused || Playing || perched) return;
             Rest=NextIdlePose(Rest);
             Still();
             settle.Interval=NextRestDelay();
@@ -326,7 +346,8 @@ namespace Chibi
         {
             mask=0;
             if(scenes.Play(seconds)) { HideUnused(mask); return true; }
-            Schedule(PostScenePose(scenes.Current,automatic),automatic || hasPlayedAuto);
+            perched=scenes.Current==Scene.Hideaway;
+            Schedule(perched ? Cel.Think : PostScenePose(scenes.Current,automatic),automatic || hasPlayedAuto);
             return false;
         }
 
@@ -345,8 +366,13 @@ namespace Chibi
             bool changedLayer=!actors[index].Visible;
             int px=Home.X+(int)(Height*x),py=Home.Y-(int)(Height*up),scale=(int)(Height*size);
             if(rig) actors[index].Pose(puppet,cel,t,px,py,scale,flip);
-            else actors[index].Place(art[cel],px,py,scale,flip,cel==Cel.Ball,cel==Cel.Ball ? t*330 : 0);
-            if(changedLayer && index>0 && scenes.Current==Scene.Doors && Star.Visible) Star.BringToFront();
+            else if(art.PixelArt && cel==Cel.Wave && art.Measure(cel)==PixelWave.FrameSize)
+                actors[index].Wave(art[cel],px,py,scale,flip,t);
+            else actors[index].Place(art[cel],px,py,scale,flip,false,Scenes.Spin(cel,t),art.PixelArt && cel<Cel.Dragon);
+            if(!changedLayer || index==0) return;
+            int layer=Scenes.Layer(scenes.Current,index);
+            if(layer>0) actors[index].BringToFront();
+            else if(layer<0 && Star.Visible) Star.BringToFront();
         }
 
         void HideUnused(int bits)

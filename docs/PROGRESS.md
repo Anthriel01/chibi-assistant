@@ -2,6 +2,7 @@
 Son güncelleme 2026-12-24
 
 ## Şu an
+- Kıvılcım üçüncü ana karakter. 32 piksel pozu var. Nel’in iki sahnesi ve Mango ile toplam 30 sahne bulunuyor. Özel referans dosyaları dağıtıma alınmıyor.
 - Beş düello tarzı ve sekiz pozlu Geralt paketi etkin. Giriş, çıkış ve işaretler iki yönde çalışıyor. Menüden doğrudan tarz seçilebiliyor.
 - Ek T3 proje klasörleri bu bilgisayarda saklanıyor. Ses çözücü tercihi korundu. Başlangıçta mikrofon kapalı.
 
@@ -11,19 +12,24 @@ Son güncelleme 2026-12-24
 3. Çoklu monitör, karışık DPI ve uzun süreli açık oturumda konum, kaynak bırakma ve ses modeli yükleme gecikmelerini ölç.
 
 ## Bitti
+- Çıkarılmış Windows paketinde 208 poz ve 30 sahne doğrulandı. Dört başlangıç pozu ve üç ekran konumunda 197.954 oyuncu örneği geçti. Ayrı masaüstünde 61 arayüz kontrolü geçti. Nel’in toz bulutu ve baş üstünde bekleme pozu ile Mango’nun dönüşü videodan incelenerek ayarlandı.
+- Kıvılcım’ın iki 4 × 4 sayfası ve Mango’nun sekiz pozu eklendi. Piksel paketinde en yakın komşu örneklemesi kullanılıyor, sağa bakan koşu çizimleri sahne yönüne göre çevriliyor.
+- Nel’in iki formu ayrı 4 × 2 sayfalarda. Mavi ile birleşik sarılma ve baş üstünde bekleme pozları var. Diğer paketlerde seçili ana karakter korunuyor. Baş üstünde beklerken poz değişimi duruyor.
+- Carbon beş düelloyu ve pizzayı iki yönde, top ve saatçiyi sağ yönde videodan inceledi. Neon ikinci turda Aard inişini, Quen sekmesini, Yrden’in konumunu, Igni alevini ve daralan kapı geçişlerini doğruladı. Sonraki turda düello, saatçi, pizza ve top zamanlamaları düzeltildi. Temas testleri kıvılcım çizgilerini dışarıda bırakıyor.
+- Kıvılcım’ın selamında el bilekten hareket ediyor. Bekleme ve yorulma pozları ekranın geniş tarafına bakıyor. Aynadaki görüntü küçültüldü.
 - T3 klasörlerinin hedef sohbetten ayrı saklanması ve yinelenen yolların elenmesi · b84f350.
 - Geralt’ın beş işareti artık aynı şeffaf çizim paketini kullanıyor. Özel fotoğraf işleme ve yerel eklem bağımlılığı kaldırıldı. Igni avuçtan şekere uzanıyor, Yrden hayaleti yüzün uzağında beliriyor, Quen topu Mavi’nin üstünden sektiriyor.
 - Dante’nin beş tarzında bakış, ayak kayması, boy oranı, kılıç teması, son hamlede sıçrama ve menü sırası iki yönde test ediliyor. Kılıç ucu dolu köşeye değebildiği için arka plan kontrolü kenar ve köşe alanlarını tarıyor. 152 poz kontrol edildi.
 - Neon, beş işareti ve kapıları her iki yönde, kedi, tavşan, kuzgun, ejderha ve tilkiyi bir yönde video olarak inceledi. Sonrasında inişler, kapıların açılıp kapanması, son sıradaki takip aralığı ve kuzgunun inişi düzeltildi.
 - İsteğe bağlı AGY dikte çözücüsü, konuşma sonrası tıklamayla bitirme, 90 sn sınır · 79e3e07. Aynı 8 insan kaydında kelime hatası %15'ten %2'ye indi, yanıt yaklaşık 10 sn. Yalnızca kayıtlarla denendi, gerçek mikrofon açılmadı.
 - `Asistan.exe` başlatıcısı ve Başlat menüsü kısayolu · 788367d. İkon Mavi'nin mevcut çiziminden üretilir.
-- Bakış yönleri, konuk boyutları, giriş ve çıkışlar, sıçrama süreleri · 8bdea30, 2a644f0 ve son commit. Neon ve Carbon sahneleri video olarak izledi. Tıklama tepkileri tek poz kuralını korur.
+- Bakış yönleri, konuk boyutları, giriş ve çıkışlar, sıçrama süreleri · 8bdea30, 2a644f0 ve da87ffe. Tıklama tepkileri tek poz kuralını korur.
 - Sahne zamanlayıcısı 30 ms yerine 15 ms. Penceresiz ölçümde 29 yerine 55 kare/sn. Beklerken zamanlayıcı kapalı.
 - Kompakt mikrofon ve italik T, tüplü televizyon geçişi, yazma odağı ve onay koruması · ccc7a97. Görünmeyen Windows masaüstünde 56 kontrol geçti. 12 aç/kapa turunda GDI nesneleri 113 olarak kaldı. Testte renkli arka plan ve ekran kaydı yok.
 - Oturma, düşünme ve uyku, tek tıklamada tek tepki, dar kapı labirenti · 7e4af43. İlk otomatik sahne 6–9 dk, sonrakiler 12–18 dk, dinlenme pozu değişimi 3–5 dk.
 - 4 × 2 konuk sayfaları ve altı yeni poz paketi · 8a60f93. Altı konuk sayfasındaki tüm 48 pozun önbellek temizliği öncesi ve sonrası denetimi geçti.
-- Düello, pizza molası, ejderha, tavşan, kedi, kuzgun ve kurye hareketleri · 62f08c4. Yerel karakterin beş farklı eklemli işareti ve şeffaf köşeleri kontrol edildi.
-- Uyanma geçişleri, dönüşler ve kenar hareketleri düzeltildi. Altı konuk sahnesinin başlangıcı iki yönde denetlendi. Son sahne testi dört başlangıç durumu ve üç konumda 143.164 oyuncu örneğini denetledi. Aynı test çıkarılan dağıtım arşivinde de geçti.
+- Düello, pizza molası, ejderha, tavşan, kedi, kuzgun ve kurye hareketleri · 62f08c4. İlk işaret sürümünün yerini eebca85 ile chibi pozları aldı.
+- Uyanma geçişleri, dönüşler ve kenar hareketleri düzeltildi. Altı konuk sahnesinin başlangıcı iki yönde denetlendi.
 - Vosk ve çok dilli Whisper · ff66f01, 9139fe8, 4c95b1c. 90 ses kontrolü geçti. Sentetik Türkçe kayıtta hem manuel hem sıcak mod gerçek modellerle “Değişiklikleri GitHub'a push et. Sonra testleri çalıştır.” metnini üretti. Canlı mikrofon açılmadı.
 - T3 seçim ve arka plan iletimi · 0ec0c70, 381a7cd. 33 sahte CLI kontrolü ve kurulu CLI ile listeleme geçti. Canlı mesaj gönderilmedi.
 - Tek adımda eklemli çizim · 1d880b0. 1.200 kare için çizim CPU süresi 4,36 sn'den 1,47 sn'ye indi. Kompakt sürümde mikrofon kapalıyken 22 saniyelik örnek sonunda çalışma kümesi 35,2 MiB, özel bellek 24 MiB. Bu aralıkta CPU sayacı artmadı.
@@ -39,7 +45,7 @@ Son güncelleme 2026-12-24
 - Hareketi masaüstü kaydı almadan incelemek için uygulamayı derledikten sonra aşağıdaki komutları kullan. Video için PATH üzerinde FFmpeg gerekir. `--film 30` kaldırıldığında iki yönün örnek karelerini içeren PNG sayfaları çıkar.
 
 ```powershell
-& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /platform:x64 /r:System.Drawing.dll /out:build\SceneReel.exe src\Stage\Art.cs src\Stage\Puppet.cs src\Stage\Scenes.cs src\Stage\Signs.cs src\Stage\Visits.cs tests\SceneReel.cs
-.\build\SceneReel.exe --scene Duel,Pizza,Signs,Doors --film 30 --out build\review
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /platform:x64 /r:System.Drawing.dll /out:build\SceneReel.exe src\Stage\Art.cs src\Stage\Puppet.cs src\Stage\Scenes.cs src\Stage\Signs.cs src\Stage\Visits.cs src\Stage\Reunion.cs src\Stage\Mango.cs tests\SceneReel.cs
+.\build\SceneReel.exe --scene Duel,Pizza,Signs,Doors,Reunion,Hideaway,Roll --film 30 --out build\review
 ```
 

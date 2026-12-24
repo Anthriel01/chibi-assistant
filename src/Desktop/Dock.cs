@@ -196,7 +196,7 @@ namespace Chibi
         {
             Rectangle a=Screen.FromPoint(new Point(pos.X+Width/2,pos.Y)).WorkingArea;
             Location=new Point(Math.Max(a.Left+inset,Math.Min(pos.X,a.Right-Width-inset)),
-                Math.Max(a.Top+stage.Height+4,Math.Min(pos.Y,a.Bottom-Height-inset)));
+                Math.Max(a.Top+(int)Math.Ceiling(stage.Height*1.3)+inset+4,Math.Min(pos.Y,a.Bottom-Height-inset)));
             stage.MoveTo(new Point(Left+Width/2,Top-inset/2-2));
             if(!dragging) stage.Reset();
             PlaceHud();
@@ -241,7 +241,7 @@ namespace Chibi
             foreach(string path in Directory.GetDirectories(Art.Root))
             {
                 string dir=path;
-                packs.DropDownItems.Add(Path.GetFileName(dir),null,delegate { Change(dir); });
+                packs.DropDownItems.Add(Path.GetFileName(dir)=="Kivilcim" ? "Kıvılcım · Piksel" : Path.GetFileName(dir),null,delegate { Change(dir); });
             }
             packs.DropDownItems.Add("Kendi paketimi aç…",null,delegate {
                 using(var picker=new FolderBrowserDialog {Description="hero.png veya portrait.png içeren klasör",ShowNewFolderButton=false})
