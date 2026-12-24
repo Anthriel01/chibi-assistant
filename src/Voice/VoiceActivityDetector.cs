@@ -135,15 +135,15 @@ namespace Chibi
 
             if (!isActive && preRollCapacity > 0 && pcm16 != null && length > 0)
             {
-                byte[] copy = new byte[length];
+                // At 25 frames/s, recycling the oldest entry avoids 90,000 allocations per idle hour.
+                byte[] copy = preRoll.Count == preRollCapacity ? preRoll.Dequeue() : null;
+                if (copy == null || copy.Length != length)
+                {
+                    if (copy != null) Array.Clear(copy, 0, copy.Length);
+                    copy = new byte[length];
+                }
                 Buffer.BlockCopy(pcm16, 0, copy, 0, length);
                 preRoll.Enqueue(copy);
-                while (preRoll.Count > preRollCapacity)
-                {
-                    byte[] dropped = preRoll.Dequeue();
-                    if (dropped != null)
-                        Array.Clear(dropped, 0, dropped.Length);
-                }
             }
 
             VadResult result;

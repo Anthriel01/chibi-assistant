@@ -67,6 +67,8 @@ namespace Chibi
             TestVoskJsonParsing();
             TestWakeWordMatcher();
             TestVoiceActivityDetector();
+            TestFrameReuse();
+            TestManualFinishWithBacklog();
             TestVoicePaths(voicePath);
             TestRealVoskRuntimeAndTurkishModel(voicePath);
             TestRealVoskManualVoiceSession(voicePath);
@@ -1054,6 +1056,85 @@ namespace Chibi
             Check("Dictation.Decode exception falls back to Vosk Turkish text", gotDraft == "vosk türkçe yedek");
         }
 
+        private static void TestFrameReuse()
+        {
+            var queue = new AudioFrameQueue(8);
+            var vad = new VoiceActivityDetector();
+            byte[] input = new byte[WaveInCapture.FrameBytes], frame;
+            bool last;
+            input[0] = 17;
+            queue.Write(input, input.Length);
+            input[0] = 0;
+            Check("capture driver may immediately reuse its frame", queue.Read(out frame, out last, 0) && frame[0] == 17 && !last);
+            queue.Return(frame);
+            Check("returned frames are cleared", frame.All(b => b == 0));
+            for (int i = 0; i < 20; i++) vad.Process(input, input.Length);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 90000; i++)
+            {
+                input[0] = (byte)(i % 100);
+                queue.Write(input, input.Length);
+                if (!queue.Read(out frame, out last, 0)) throw new Exception("idle frame lost");
+                vad.Process(frame, frame.Length);
+                queue.Return(frame);
+            }
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            Check("one simulated hour of queue and VAD processing allocates less than 4 KiB after warm-up (" + bytes + " bytes)", bytes < 4096);
+            var tail = vad.DrainPreRoll();
+            Check("pre-roll holds the last eight frames in order after reuse",
+                tail.Count == 8 && tail.Select(a => (int)a[0]).SequenceEqual(Enumerable.Range(92, 8)));
+            queue.Write(input, 16);
+            Check("short buffers retain only valid audio", queue.Read(out frame, out last, 0) && frame.Length == 16);
+            queue.Return(frame);
+            for (int i = 0; i < 9; i++) queue.Write(input, input.Length);
+            bool overflow = false;
+            try { queue.Read(out frame, out last, 0); }
+            catch (VoiceException) { overflow = true; }
+            Check("overrun refuses a partial command", overflow);
+            queue.Stop();
+            queue.Clear();
+        }
+
+        private static void TestManualFinishWithBacklog()
+        {
+            var capture = new FakeAudioCapture();
+            var rec = new ScriptedVoskRecognizer();
+            using (var entered = new ManualResetEventSlim())
+            using (var release = new ManualResetEventSlim())
+            using (var ready = new ManualResetEventSlim())
+            using (var done = new ManualResetEventSlim())
+            {
+                int size = 0;
+                bool tail = false;
+                rec.OnAccept = delegate { entered.Set(); release.Wait(5000); };
+                using (var session = new VoiceSession(null, () => capture, (pcm, text, cancel) => {
+                    size = pcm.Length;
+                    tail = ContainsAmplitudeNear(pcm, 3900, 50) && !ContainsAmplitudeNear(pcm, 6400, 50);
+                    return "test";
+                }, () => rec, VoiceTimingOptions.Default))
+                {
+                    session.Status += s => { if (s == "Dinliyorum…") ready.Set(); };
+                    session.Finished += () => done.Set();
+                    session.Start(false, null);
+                    Check("delayed manual recognizer ready", ready.Wait(5000));
+                    capture.PushFrames(MakePcmFrame(2100, 40), 1, 0);
+                    Check("manual recognizer stalls on first word", entered.Wait(3000));
+                    // Alternate syllables so the steady fan filter doesn't deliberately gate this as noise.
+                    for (int i = 0; i < 25; i++)
+                    {
+                        capture.PushFrames(MakePcmFrame(1100, 40), 3, 0);
+                        capture.PushFrames(MakePcmFrame(2500, 40), 3, 0);
+                    }
+                    capture.PushFrames(MakePcmFrame(3900, 40), 5, 0);
+                    Check("can finish during model startup", session.Finish() && !session.Finish());
+                    capture.PushFrames(MakePcmFrame(6400, 40), 6, 0);
+                    release.Set();
+                    Check("finish preserves all pre-click audio and excludes later frames",
+                        done.Wait(5000) && size == 156 * WaveInCapture.FrameBytes && tail);
+                }
+            }
+        }
+
         private static void TestManualFinishKeepsSpeechWithDefaultLimits()
         {
             FakeAudioCapture capture = null;
@@ -1082,8 +1163,7 @@ namespace Chibi
                 Thread.Sleep(250);
                 Check("a 1.2 s pause does not end a manual recording", !finished.IsSet && draft == null);
                 Check("Finish accepts recorded speech once", session.Finish() && !session.Finish());
-                capture.PushFrames(MakePcmFrame(0, 40), 1);
-                Check("Finish ends and transcribes the recording", finished.Wait(5000) && draft == "bitti");
+                Check("Finish transcribes without another device frame", finished.Wait(5000) && draft == "bitti");
                 Check("default length limit keeps all recorded audio", capturedBytes >= 50 * 1280);
             }
         }

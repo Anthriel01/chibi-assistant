@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -50,7 +49,7 @@ namespace Chibi
     {
         private const int SampleRate = WaveInCapture.SampleRate;
         private const int BytesPerSecond = SampleRate * 2;
-        private const int MaxQueuedFrames = 128;
+        private const int MaxQueuedFrames = 12000 / WaveInCapture.FrameDurationMs;
 
         private readonly string voiceDirectoryOverride;
         private readonly Func<IAudioCapture> captureFactory;
@@ -63,11 +62,9 @@ namespace Chibi
         private readonly object stateLock = new object();
         private long sessionGeneration;
         private CancellationTokenSource activeCts;
-        private BlockingCollection<byte[]> activeQueue;
+        private AudioFrameQueue activeQueue;
         private Task activeWorker;
         private bool activeRunning;
-        private volatile bool manualSpeech;
-        private volatile bool finishRequested;
         private bool disposed;
 
         internal Action<Action> Dispatch = action => action();
@@ -116,10 +113,10 @@ namespace Chibi
         {
             long myGen;
             CancellationTokenSource myCts;
-            BlockingCollection<byte[]> myQueue;
+            AudioFrameQueue myQueue;
             Task previousWorker;
             CancellationTokenSource oldCts;
-            BlockingCollection<byte[]> oldQueue;
+            AudioFrameQueue oldQueue;
 
             lock (stateLock)
             {
@@ -133,13 +130,11 @@ namespace Chibi
                 sessionGeneration++;
                 myGen = sessionGeneration;
                 myCts = new CancellationTokenSource();
-                myQueue = new BlockingCollection<byte[]>(MaxQueuedFrames);
+                myQueue = new AudioFrameQueue(MaxQueuedFrames);
 
                 activeCts = myCts;
                 activeQueue = myQueue;
                 activeRunning = true;
-                manualSpeech = false;
-                finishRequested = false;
 
                 string normalizedWake = WakeWordMatcher.NormalizeDisplayWakeWord(wakeWord);
                 Task worker = Task.Run(() => RunSession(myGen, warm, normalizedWake, myCts, myQueue, previousWorker));
@@ -156,7 +151,7 @@ namespace Chibi
         public void Stop()
         {
             CancellationTokenSource ctsToCancel = null;
-            BlockingCollection<byte[]> queueToClose = null;
+            AudioFrameQueue queueToClose = null;
 
             lock (stateLock)
             {
@@ -177,17 +172,14 @@ namespace Chibi
         {
             lock (stateLock)
             {
-                if (disposed || !activeRunning || !manualSpeech || finishRequested)
-                    return false;
-                finishRequested = true;
-                return true;
+                return !disposed && activeRunning && activeQueue.Finish();
             }
         }
 
         public void Dispose()
         {
             CancellationTokenSource ctsToCancel;
-            BlockingCollection<byte[]> queueToClose;
+            AudioFrameQueue queueToClose;
             Task workerToWait;
 
             lock (stateLock)
@@ -224,7 +216,7 @@ namespace Chibi
             bool warm,
             string wakeWord,
             CancellationTokenSource cts,
-            BlockingCollection<byte[]> queue,
+            AudioFrameQueue queue,
             Task previousWorker)
         {
             IAudioCapture capture = null;
@@ -233,6 +225,8 @@ namespace Chibi
             MemoryStream wakeBurstPcm = new MemoryStream();
             MemoryStream utterancePcm = new MemoryStream();
             bool shouldFireFinished = true;
+            VoiceActivityDetector vad = new VoiceActivityDetector();
+            byte[] frame = null;
 
             try
             {
@@ -276,42 +270,12 @@ namespace Chibi
 
                 int ignoreIncomingFrames = 0;
                 capture = captureFactory();
-                capture.Start(delegate(byte[] frame, int len)
+                capture.Start(delegate(byte[] input, int len)
                 {
-                    if (cts.IsCancellationRequested || Volatile.Read(ref ignoreIncomingFrames)!=0 || frame == null || len <= 0)
-                        return;
-
-                    byte[] payload;
-                    if (len == frame.Length)
-                    {
-                        payload = frame;
-                    }
-                    else
-                    {
-                        payload = new byte[len];
-                        Buffer.BlockCopy(frame, 0, payload, 0, len);
-                    }
-
-                    try
-                    {
-                        if (!queue.TryAdd(payload))
-                        {
-                            // Drop oldest frame under extreme backpressure so latency stays bounded.
-                            byte[] dropped;
-                            if (queue.TryTake(out dropped) && dropped != null)
-                                Array.Clear(dropped, 0, dropped.Length);
-                            queue.TryAdd(payload);
-                        }
-                    }
-                    catch (ObjectDisposedException)
-                    {
-                    }
-                    catch (InvalidOperationException)
-                    {
-                    }
+                    if (!cts.IsCancellationRequested && Volatile.Read(ref ignoreIncomingFrames) == 0)
+                        queue.Write(input, len);
                 });
 
-                VoiceActivityDetector vad = new VoiceActivityDetector();
                 List<string> fallbackSegments = new List<string>();
 
                 bool capturing = !warm;
@@ -335,29 +299,21 @@ namespace Chibi
                 var remote=recognizer as SessionRecognizer;
                 while (!cts.IsCancellationRequested && IsCurrent(gen))
                 {
-                    byte[] frame;
-                    try
+                    queue.Return(frame);
+                    bool finishing;
+                    if (!queue.Read(out frame, out finishing, 250))
                     {
-                        if (!queue.TryTake(out frame, 250, cts.Token))
-                        {
-                            if (++emptyWaits>=16) throw new VoiceException("Mikrofondan veri gelmiyor. Cihazı kontrol et.");
-                            continue;
-                        }
-                        emptyWaits=0;
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        break;
-                    }
-                    catch (InvalidOperationException)
-                    {
-                        break;
-                    }
-
-                    if (frame == null || frame.Length == 0)
+                        if (cts.IsCancellationRequested) break;
+                        if (++emptyWaits >= 16) throw new VoiceException("Mikrofondan veri gelmiyor. Cihazı kontrol et.");
                         continue;
-
-                    int frameMs = Math.Max(1, (int)Math.Round((frame.Length * 1000.0) / BytesPerSecond));
+                    }
+                    emptyWaits = 0;
+                    if (finishing && !speechHeardInCapture && frame.Length == 0)
+                    {
+                        EmitStatus(gen, "Konuşma algılanmadı.");
+                        break;
+                    }
+                    int frameMs = frame.Length == 0 ? 0 : Math.Max(1, (int)Math.Round((frame.Length * 1000.0) / BytesPerSecond));
                     VadResult vadRes = vad.Process(frame, frame.Length);
 
                     if (!capturing)
@@ -371,7 +327,6 @@ namespace Chibi
                                 totalBytesFedToRec=0;
                                 quietMs=0;
                             }
-                            Array.Clear(frame, 0, frame.Length);
                             continue;
                         }
                         quietMs=0;
@@ -407,7 +362,6 @@ namespace Chibi
 
                             int endpoint = recognizer.AcceptWaveform(frame, frame.Length);
                             totalBytesFedToRec += frame.Length;
-                            Array.Clear(frame, 0, frame.Length);
 
                             WakeMatch wakeHit = new WakeMatch();
                             bool wakeConfirmed = false;
@@ -520,10 +474,6 @@ namespace Chibi
                                 }
                             }
                         }
-                        else
-                        {
-                            Array.Clear(frame, 0, frame.Length);
-                        }
                     }
                     else
                     {
@@ -533,6 +483,7 @@ namespace Chibi
                             if (vadRes.IsSpeechFrame)
                             {
                                 speechHeardInCapture = true;
+                                if (!warm) queue.SpeechStarted();
                                 captureSilenceMs = 0;
                                 captureSpeechMs += frameMs;
 
@@ -549,12 +500,10 @@ namespace Chibi
                                 AppendBounded(utterancePcm, frame, MaxUtteranceBytes);
                                 captureTotalMs += frameMs;
                                 FeedFallbackRecognizer(recognizer, frame, fallbackSegments, ref totalBytesFedToRec);
-                                Array.Clear(frame, 0, frame.Length);
                             }
                             else
                             {
                                 captureWaitMs += frameMs;
-                                Array.Clear(frame, 0, frame.Length);
 
                                 int noSpeechLimit = warm
                                     ? timing.PostWakeNoSpeechTimeoutMs
@@ -584,8 +533,7 @@ namespace Chibi
                         {
                             AppendBounded(utterancePcm, frame, MaxUtteranceBytes);
                             captureTotalMs += frameMs;
-                            FeedFallbackRecognizer(recognizer, frame, fallbackSegments, ref totalBytesFedToRec);
-                            Array.Clear(frame, 0, frame.Length);
+                            if (frame.Length > 0) FeedFallbackRecognizer(recognizer, frame, fallbackSegments, ref totalBytesFedToRec);
 
                             if (vadRes.IsSpeechFrame)
                             {
@@ -597,9 +545,6 @@ namespace Chibi
                                 captureSilenceMs += frameMs;
                             }
 
-                            if (!warm)
-                                manualSpeech = true;
-                            bool finishing = !warm && finishRequested;
                             int endSilence = !warm && timing.ManualEndSilenceMs > 0 ? timing.ManualEndSilenceMs : timing.EndSilenceMs;
                             bool reachedEndSilence = finishing || captureSilenceMs >= endSilence;
                             bool reachedMaxLength = captureTotalMs >= timing.MaxUtteranceMs;
@@ -613,6 +558,7 @@ namespace Chibi
                                 // until the no-speech timeout expires.
                                 if (!enoughSpeech && !reachedMaxLength && !finishing)
                                 {
+                                    if (!warm) queue.DiscardNoise();
                                     captureWaitMs += captureTotalMs;
                                     ClearStream(utterancePcm);
                                     fallbackSegments.Clear();
@@ -643,7 +589,14 @@ namespace Chibi
                                     continue;
                                 }
 
-                                manualSpeech = false;
+                                queue.Return(frame);
+                                frame = null;
+                                if (!warm) queue.Stop();
+                                if (!enoughSpeech && finishing)
+                                {
+                                    EmitStatus(gen, "Konuşma algılanmadı.");
+                                    break;
+                                }
                                 byte[] capturedPcm = utterancePcm.ToArray();
                                 ClearStream(utterancePcm);
 
@@ -659,7 +612,7 @@ namespace Chibi
                                 {
                                     // Warm mode: pause queueing while worker decodes so mic stays open with zero buildup.
                                     Volatile.Write(ref ignoreIncomingFrames, 1);
-                                    DrainAndZeroQueue(queue);
+                                    queue.Clear();
                                 }
 
                                 // Don't hold two speech models during multilingual transcription.
@@ -701,7 +654,7 @@ namespace Chibi
                                 captureTotalMs = 0;
                                 vad.Reset();
                                 recognizer.Reset();
-                                DrainAndZeroQueue(queue);
+                                queue.Clear();
                                 Volatile.Write(ref ignoreIncomingFrames, 0);
                                 EmitStatus(gen, "Hazır (\"" + wakeWord + "\" deyin)");
                             }
@@ -728,6 +681,7 @@ namespace Chibi
             }
             finally
             {
+                queue.Stop();
                 SafeStopAndDispose(ref capture);
                 ClearStream(wakeBurstPcm);
                 ClearStream(utterancePcm);
@@ -746,8 +700,9 @@ namespace Chibi
                     catch (Exception) { }
                 }
 
-                DrainAndZeroQueue(queue);
-                try { queue.Dispose(); } catch (Exception) { }
+                queue.Clear();
+                queue.Return(frame);
+                vad.ClearPreRoll();
                 try { cts.Dispose(); } catch (Exception) { }
 
                 lock (stateLock)
@@ -901,24 +856,6 @@ namespace Chibi
             stream.SetLength(0);
         }
 
-        private static void DrainAndZeroQueue(BlockingCollection<byte[]> queue)
-        {
-            if (queue == null)
-                return;
-            try
-            {
-                byte[] item;
-                while (queue.TryTake(out item))
-                {
-                    if (item != null)
-                        Array.Clear(item, 0, item.Length);
-                }
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-        }
-
         private static void SafeStopAndDispose(ref IAudioCapture capture)
         {
             IAudioCapture current = capture;
@@ -929,19 +866,14 @@ namespace Chibi
             try { current.Dispose(); } catch (Exception) { }
         }
 
-        private static void CancelQuietly(CancellationTokenSource cts, BlockingCollection<byte[]> queue)
+        private static void CancelQuietly(CancellationTokenSource cts, AudioFrameQueue queue)
         {
             if (cts != null)
             {
                 try { cts.Cancel(); }
                 catch (ObjectDisposedException) { }
             }
-            if (queue != null)
-            {
-                try { queue.CompleteAdding(); }
-                catch (ObjectDisposedException) { }
-                catch (InvalidOperationException) { }
-            }
+            if (queue != null) queue.Stop();
         }
 
         private bool IsCurrent(long gen)

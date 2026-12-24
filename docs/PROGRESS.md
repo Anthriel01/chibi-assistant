@@ -12,6 +12,8 @@ Son güncelleme 2026-12-24
 3. Çoklu monitör, karışık DPI ve uzun süreli açık oturumda konum, kaynak bırakma ve ses modeli yükleme gecikmelerini ölç.
 
 ## Bitti
+- Kıvılcım’ın Küçük Nel başına konarken yön değiştirmesi giderildi. Üç ana karakterin de bekleme pozu kontrol ediliyor · 247e265.
+- Ses kuyruğu ve konuşma algılayıcısı ısındıktan sonra 90.000 sessiz kareyi aynı tamponlarla işledi. Elle bitirme, model yüklenirken gelen konuşmanın sonunu koruyor. Yerel Vosk ve Whisper, örnek kayıttaki “GitHub'a push et” ifadesini sıcak ve tek seferlik modlarda tanıdı.
 - Çıkarılmış Windows paketinde 208 poz ve 30 sahne doğrulandı. Dört başlangıç pozu ve üç ekran konumunda 197.954 oyuncu örneği geçti. Ayrı masaüstünde 61 arayüz kontrolü geçti. Nel’in toz bulutu ve baş üstünde bekleme pozu ile Mango’nun dönüşü videodan incelenerek ayarlandı.
 - Kıvılcım’ın iki 4 × 4 sayfası ve Mango’nun sekiz pozu eklendi. Piksel paketinde en yakın komşu örneklemesi kullanılıyor, sağa bakan koşu çizimleri sahne yönüne göre çevriliyor.
 - Nel’in iki formu ayrı 4 × 2 sayfalarda. Mavi ile birleşik sarılma ve baş üstünde bekleme pozları var. Diğer paketlerde seçili ana karakter korunuyor. Baş üstünde beklerken poz değişimi duruyor.

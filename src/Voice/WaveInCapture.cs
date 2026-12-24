@@ -10,6 +10,7 @@ namespace Chibi
     /// </summary>
     internal interface IAudioCapture : IDisposable
     {
+        // Borrowed until onFrame returns. Copy any bytes needed past that point.
         void Start(Action<byte[], int> onFrame);
         void Stop();
     }
@@ -224,20 +225,19 @@ namespace Chibi
                     int recorded = (int)hdr.dwBytesRecorded;
                     if (recorded > 0 && recorded <= buffers[i].Length && !stopping)
                     {
-                        byte[] copy = new byte[recorded];
-                        Buffer.BlockCopy(buffers[i], 0, copy, 0, recorded);
                         Action<byte[], int> cb = frameCallback;
                         if (cb != null)
                         {
                             try
                             {
-                                cb(copy, recorded);
+                                cb(buffers[i], recorded);
                             }
                             catch (Exception)
                             {
                                 // Keep audio reader loop alive; consumer handles its own errors.
                             }
                         }
+                        Array.Clear(buffers[i], 0, recorded);
                     }
 
                     if (!stopping)

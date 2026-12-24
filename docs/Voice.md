@@ -38,7 +38,9 @@ using (var voice = new VoiceSession())
 
 ## Gizlilik ve Bellek
 
-Masaüstü uygulamasında sessizlik filtresi ana işlemde çalışır. İlk sesle birlikte yerel `Chibi.Vosk.exe` başlar. Ses, işleme yönlendirilmiş standart girdi üzerinden gönderilir. Yardımcı işlem 30 saniyelik sessizliğin ardından, dikte çözülürken veya kullanıcı mikrofonu kapattığında sonlanır. Kısa bir ön bellek ve işlem kuyruğu, ilk yükleme sırasında gelen ses karelerini tutar. Model başlatma gecikmesi bilgisayara göre değişir.
+Masaüstü uygulamasında sessizlik filtresi ana işlemde çalışır. İlk sesle birlikte yerel `Chibi.Vosk.exe` başlar. Ses, işleme yönlendirilmiş standart girdi üzerinden gönderilir. Yardımcı işlem 30 saniyelik sessizliğin ardından, dikte çözülürken veya kullanıcı mikrofonu kapattığında sonlanır. Model başlatma gecikmesi bilgisayara göre değişir.
+
+Mikrofon 40 ms’lik ses kareleri verir. Konuşma algılayıcısı son sekiz kareyi döngüsel olarak tutar. Kuyruk, tanıyıcı yüklenirken en çok 12 saniyelik ses biriktirir ve kullanılan kareleri temizleyerek yeniden kullanır. Sınır aşılırsa eksik komutla işlem yapmamak için oturum hata verir. Elle bitirince o ana kadar kuyruğa giren ses işlenir ve daha sonraki kareler alınmaz.
 
 `scripts/setup-dictation.ps1` çok dilli Whisper small Q5 modelini ve whisper.cpp çalıştırıcısını doğrulayarak indirir. Dil Türkçeye sabittir. Çözümleyici çalışamazsa Vosk Türkçe metni kullanılır. Göndermeden önce özellikle teknik terimleri kontrol et.
 
