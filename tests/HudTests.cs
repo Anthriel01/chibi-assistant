@@ -297,7 +297,17 @@ class HudTests
                 var timing=VoiceTimingOptions.Default;
                 timing.EndSilenceMs=400;timing.ManualEndSilenceMs=1200;
                 var session=new VoiceSession(null,()=>new SilentCapture(),(pcm,text,stop)=>"GitHub'a push et",()=>new Deaf(),timing);
-                dock=new Dock(session,new T3Bridge(Path.Combine(folder,"missing.cmd")),destination);
+                var link=new T3Bridge(Path.Combine(folder,"missing.cmd"));
+                string projects=Path.Combine(folder,"projects.txt");
+                File.WriteAllLines(projects,new[]{folder,folder.ToUpperInvariant(),"relative",@"\\server\share",""});
+                dock=new Dock(session,link,destination);
+                Check("only unique local projects restored",link.ProjectFolders.Count==2 && link.ProjectFolders[1]==folder);
+                string another=Path.Combine(folder,"ikinci proje");
+                dock.RememberFolder(another);
+                dock.RememberFolder(another);
+                var saved=File.ReadAllLines(projects);
+                Check("local projects persist separately from the target",saved.Length==2 && saved[0]==folder &&
+                    saved[1]==another && File.ReadAllLines(destination)[0]=="offline-test");
                 var start=new System.Windows.Forms.Timer {Interval=50};
                 start.Tick+=delegate {
                     start.Dispose();

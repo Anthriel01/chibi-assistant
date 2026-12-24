@@ -26,6 +26,13 @@ namespace Chibi
         {
             try
             {
+                if(File.Exists(FoldersFile))
+                    foreach(string path in File.ReadLines(FoldersFile)) AddFolder(path);
+            }
+            catch(IOException) {}
+            catch(UnauthorizedAccessException) {}
+            try
+            {
                 if(File.Exists(settings))
                 {
                     var lines=File.ReadAllLines(settings);
@@ -39,6 +46,31 @@ namespace Chibi
         }
 
         string EngineFile { get { return Path.Combine(Path.GetDirectoryName(settings),"engine.txt"); } }
+        string FoldersFile { get { return Path.Combine(Path.GetDirectoryName(settings),"projects.txt"); } }
+
+        // Restore only local absolute paths. Listing checks existence on a worker, never during startup.
+        bool AddFolder(string path)
+        {
+            if(path.Length<3 || !char.IsLetter(path[0]) || path[1]!=':' || path[2]!='\\' ||
+                path.IndexOfAny(Path.GetInvalidPathChars())>=0) return false;
+            if(bridge.ProjectFolders.Exists(p=>String.Equals(p,path,StringComparison.OrdinalIgnoreCase))) return false;
+            bridge.ProjectFolders.Add(path);
+            return true;
+        }
+
+        internal void RememberFolder(string path)
+        {
+            if(path.StartsWith(@"\\",StringComparison.Ordinal)) { Badge("Yerel bir proje klasörü seç");return; }
+            AddFolder(path);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(settings));
+                File.WriteAllLines(FoldersFile,bridge.ProjectFolders.GetRange(1,bridge.ProjectFolders.Count-1));
+                Badge("T3 sohbetini seç");
+            }
+            catch(IOException) { Badge("Klasör yalnızca bu oturumda geçerli"); }
+            catch(UnauthorizedAccessException) { Badge("Klasör yalnızca bu oturumda geçerli"); }
+        }
 
         // Audio leaves this computer only after the cloud engine is chosen here.
         ToolStripMenuItem EngineMenu()
@@ -108,8 +140,8 @@ namespace Chibi
                 using(var pick=new FolderBrowserDialog {Description="T3 proje klasörü",ShowNewFolderButton=false})
                     if(pick.ShowDialog(this)==DialogResult.OK)
                     {
-                        bridge.ProjectFolders.Add(pick.SelectedPath);RefreshTargets();
-                        Badge("T3 sohbetini seç");
+                        RememberFolder(pick.SelectedPath);
+                        RefreshTargets();
                     }
             });
         }
