@@ -22,7 +22,7 @@ try {
     if($Test){
         foreach($suite in @('BridgeTests','DictationTests','StageTests','AtlasTests','HudTests')){
             $suiteFiles=@("tests\$suite.cs")
-            if($suite -eq 'StageTests'){ $suiteFiles+=@('tests\DuelTests.cs','tests\ReunionTests.cs') }
+            if($suite -eq 'StageTests'){ $suiteFiles+=@('tests\DuelTests.cs','tests\ReunionTests.cs','tests\PortalTests.cs') }
             & $csc @options "/main:$(if ($suite -eq 'BridgeTests'){'Chibi.'})$suite" "/out:build\$suite.exe" @files @suiteFiles
             if($LASTEXITCODE){throw "$suite build failed"}
             & ".\build\$suite.exe"

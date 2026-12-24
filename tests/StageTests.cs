@@ -456,6 +456,7 @@ class StageTests
         VerifySigns();
         VerifyPixelPack();
         ReunionTests.Verify();
+        PortalTests.Verify();
         DuelTests.Verify();
         VerifyDoorMazeLayout();
         VerifyTheatreHeadless();

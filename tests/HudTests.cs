@@ -19,6 +19,15 @@ class HudTests
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern int GetGuiResources(IntPtr process,int kind);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
+    [StructLayout(LayoutKind.Sequential)]
+    struct WindowRect { public int Left,Top,Right,Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out WindowRect bounds);
+    static Rectangle Presented(Sprite window)
+    {
+        WindowRect r;
+        if(!GetWindowRect(window.Handle,out r)) throw new Exception("Window has no screen bounds");
+        return Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom);
+    }
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
 
@@ -94,6 +103,33 @@ class HudTests
     static void Shut() { Click(Get<Button>("type"));Check("T in the bar returns to compact",Until(()=>IsCompact,3000)); }
 
     // Exercise the actual layered windows without showing the test desktop or waiting for idle timers.
+    static void VerifySurfaceSizing()
+    {
+        var field=typeof(Sprite).GetField("surface",BindingFlags.Instance|BindingFlags.NonPublic);
+        using(var art=new Art(Path.Combine(Art.Root,"Mavi")))
+        using(var window=new Sprite(true))
+        {
+            var frame=art[Cel.Sit];
+            int allocations=0;
+            object previous=null;
+            bool anchored=true;
+            for(int scale=88;scale<193;scale++)
+            {
+                int w=(int)(frame.Width*(scale/192f)),h=(int)(frame.Height*(scale/192f));
+                window.Place(frame,440,450,scale,false);
+                anchored &= Presented(window)==new Rectangle(440-w/2,450-h,w,h);
+                window.Place(frame,388,490,scale,false);
+                anchored &= Presented(window)==new Rectangle(388-w/2,490-h,w,h);
+                if(!anchored) throw new Exception("Scale "+scale+" expected "+w+"x"+h+" got "+Presented(window));
+                object current=field.GetValue(window);
+                if(previous!=current) allocations++;
+                previous=current;
+            }
+            Check("zoom and cached moves preserve the exact baseline and width",anchored);
+            Check("105 zoom steps use "+allocations+" backing buffers",allocations<=10);
+        }
+    }
+
     static void SceneCycles(Process me)
     {
         var stage=Get<Theatre>("stage");
@@ -169,6 +205,7 @@ class HudTests
     static void Body()
     {
         VerifyMonitorLayouts();
+        VerifySurfaceSizing();
         Check("starts compact with the bar hidden",Until(()=>IsCompact,2000));
         Pause(120);
 

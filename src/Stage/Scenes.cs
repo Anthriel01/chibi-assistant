@@ -262,16 +262,16 @@ namespace Chibi
             }
             if(lap<3)
             {
-                double z=1-lap*.24, rowY=.28*scale*lap;
-                // Open doors have the leaf on the outside. Aim for the dark opening and taper at its edge.
-                double rowSpan=span*(1-lap*.29)-.11*front*z;
+                double z=1-lap*.24, doorSize=front*(1-lap*.22), rowY=.28*scale*lap;
+                // Open doors have the leaf on the outside and the stone jamb inside; aim at the dark aperture center.
+                double rowSpan=span*(1-lap*.29)-.05*doorSize;
                 double from=lap==1 ? rowSpan : -rowSpan;
                 double run=(phase-.055)/.64, chase=(phase-.265-lap*.035)/(.64-lap*.035);
                 if(lap==0 && run<0) Hero(ArrivalPose,0,0,false,Math.Max(.1,1-Ease(phase/.055)));
                 else if(run>=0 && run<1) Hero(Run(t),center+s*Mix(from,-from,run),
                     rowY+.043*scale*z*Math.Abs(Math.Sin(t*16)),from*s<0,z*scale*.61*DoorPass(run));
                 if(chase>=0 && chase<1) show(7,Cel.Ghost,center+s*Mix(from,-from,chase),
-                    rowY+.2*scale*z+.05*scale*Math.Cos(t*12),.36*z*scale*DoorPass(chase),from*s<0);
+                    rowY+.2*scale*z+.05*scale*z*Math.Cos(t*12),.36*z*scale*DoorPass(chase),from*s<0);
             }
             else Hero(t<4.7 ? Cel.Startle : Cel.Pant,0,t<4.7 ? Hop(t,4.35,.35,.24) : .025*Math.Abs(Math.Sin(5*(t-4.7))),
                 false,.12+.88*Ease((t-4.35)/.14));
@@ -280,7 +280,7 @@ namespace Chibi
 
         static double DoorPass(double u)
         {
-            return .12+.88*Ease(u/.21)*Ease((1-u)/.21);
+            return .06+.94*Ease(u/.14)*Ease((1-u)/.14);
         }
 
         bool Mirror(double t)
@@ -295,11 +295,12 @@ namespace Chibi
                 u<.89 ? Cel.Turn : u<.98 ? Cel.Magic : u<1.05 ? Cel.Turn : lap==0 ? Cel.Wizard : lap==1 ? Cel.Prince : Cel.Cheer;
             double lift=u<1.05 ? Hop(u,.5,.55,.2) : Hop(u,1.12,.26,.07);
             Guest(Cel.Mirror,1.06*s,0,1.18*prop);
-            if(t>=End-.2) { Settle();show(2,Cel.Sit,s*1.06,.32,.39*prop,Look(Cel.Sit,s>0));return t<End; }
+            if(t>=End-.2) { Settle();show(2,Cel.Sit,s*1.06,.41*prop,.35*prop,Look(Cel.Sit,s>0));return t<End; }
             Hero(cel,0,lift,s<0);
             Cel reflected=cel==Cel.Turn ? Cel.Stand : cel;
-            bool wide=reflected==Cel.Wizard || reflected==Cel.Magic || reflected==Cel.Prince;
-            show(2,reflected,s*1.06,.31+.25*lift,(wide ? .33 : .414)*prop,Look(reflected,s>0));
+            double scale=reflected==Cel.Wizard || reflected==Cel.Magic || reflected==Cel.Prince ? .31 :
+                reflected==Cel.Think ? .35 : .39;
+            show(2,reflected,s*1.06,(.41+.22*lift)*prop,scale*prop,Look(reflected,s>0));
             return true;
         }
 

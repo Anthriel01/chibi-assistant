@@ -36,6 +36,8 @@ namespace Chibi
         int lastSize;
         bool lastFlip;
         Point lastPosition;
+        Size presented;
+        bool lastPixelArt;
         double lastAngle;
 
         public Sprite(bool passive)
@@ -82,7 +84,11 @@ namespace Chibi
         }
         void Allocate(Size size)
         {
-            if(surface!=null && surface.Size==size) return;
+            // UpdateLayeredWindow reads only the requested rectangle. Leave room for the
+            // next few zoom steps without retaining a large guest surface at a small size.
+            if(surface!=null && surface.Width>=size.Width && surface.Height>=size.Height &&
+                surface.Width*surface.Height<=3*size.Width*size.Height+1024) return;
+            size=new Size((size.Width+31)&~31,(size.Height+31)&~31);
             ReleaseSurface();
             var info=new Info{Size=40,Width=size.Width,Height=-size.Height,Planes=1,Depth=32};
             dc=CreateCompatibleDC(IntPtr.Zero);
@@ -101,7 +107,7 @@ namespace Chibi
             g.Flush();
             if(!UpdateLayeredWindow(Handle,IntPtr.Zero,ref dst,ref size,dc,ref src,0,ref blend,2))
                 throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
-            lastPosition=dst;
+            lastPosition=dst;presented=size;
             if(!Visible) Show();
         }
 
@@ -127,9 +133,9 @@ namespace Chibi
 
         public void Place(Bitmap frame,int x,int baseline,int scale,bool flip,bool moving=false,double angle=0,bool pixelArt=false)
         {
-            if(Visible && !moving && last==frame && lastSize==scale && lastFlip==flip && angle==lastAngle)
+            if(Visible && !moving && last==frame && lastSize==scale && lastFlip==flip && angle==lastAngle && lastPixelArt==pixelArt)
             {
-                var p=new Point(x-surface.Width/2,baseline-surface.Height);
+                var p=new Point(x-presented.Width/2,baseline-presented.Height);
                 if(lastPosition!=p) {Location=p;lastPosition=p;}
             }
             else
@@ -153,7 +159,7 @@ namespace Chibi
                 else g.DrawImage(frame,new Rectangle(Point.Empty,size));
                 Present(dst,size);
                 last=moving ? null : frame;lastSize=scale;lastFlip=flip;
-                lastAngle=angle;
+                lastAngle=angle;lastPixelArt=pixelArt;
             }
         }
     }
